@@ -54,6 +54,7 @@
   html,
   body {
     @apply bg-background text-foreground antialiased;
+    scroll-behavior: smooth;
     overscroll-behavior-y: contain;
     -webkit-text-size-adjust: 100%;
   }
@@ -78,4 +79,116 @@
 
 .touch-scroll {
   -webkit-overflow-scrolling: touch;
+}
+
+@keyframes appleFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.985);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes appleScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes glowBreathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateX(-50%) scale(1.06);
+  }
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes gradientShift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-apple-fade-up {
+  animation: appleFadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-apple-scale-in {
+  animation: appleScaleIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-glow-breathe {
+  animation: glowBreathe 7s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: floatSlow 6.5s ease-in-out 1.4s infinite;
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-gradient-text {
+  background-size: 200% 200%;
+  animation: gradientShift 6s ease infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-apple-fade-up,
+  .animate-apple-scale-in,
+  .animate-glow-breathe,
+  .animate-float-slow,
+  .animate-float-delayed,
+  .animate-marquee,
+  .animate-gradient-text {
+    animation: none !important;
+  }
 }

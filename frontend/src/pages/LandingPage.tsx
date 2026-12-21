@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Award,
@@ -13,6 +13,7 @@ import {
   GraduationCap,
   Layers,
   Lock,
+  Pause,
   Play,
   ShieldCheck,
   Smartphone,
@@ -141,6 +142,17 @@ const ROLE_CARDS: Array<{
   },
 ];
 
+const MARQUEE_ITEMS = [
+  "Google OR-Tools CP-SAT Timetable",
+  "768-dim Scoped pgvector RAG",
+  "Gemini 2.5 Flash Vision OCR",
+  "Immutable Fee & PF/TDS Payroll Ledgers",
+  "iOS Safari Installable PWA",
+  "Real-Time Attendance & Marks Alerts",
+  "Multi-Campus Trust Analytics",
+  "Supabase PostgreSQL Row-Level Security",
+];
+
 const ROUTE_BY_ROLE: Record<UserRole, string> = {
   admin: "/admin",
   teacher: "/teacher",
@@ -148,13 +160,163 @@ const ROUTE_BY_ROLE: Record<UserRole, string> = {
   student: "/student",
 };
 
+function Reveal({
+  children,
+  className,
+  delayMs = 0,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  delayMs?: number;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.14, rootMargin: "0px 0px -40px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      style={{ transitionDelay: `${delayMs}ms` }}
+      className={cn(
+        "transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform",
+        visible ? "translate-y-0 scale-100 opacity-100 blur-0" : "translate-y-7 scale-[0.98] opacity-0 blur-[2px]",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function CountUp({ to, suffix = "", duration = 1100 }: { to: number; suffix?: string; duration?: number }) {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [value, setValue] = useState(0);
+  const started = useRef(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !started.current) {
+          started.current = true;
+          const t0 = performance.now();
+          const tick = (now: number) => {
+            const p = Math.min((now - t0) / duration, 1);
+            const eased = 1 - Math.pow(1 - p, 3);
+            setValue(Math.round(to * eased));
+            if (p < 1) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [to, duration]);
+
+  return (
+    <span ref={ref}>
+      {value}
+      {suffix}
+    </span>
+  );
+}
+
+function SpotlightCard({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const [spot, setSpot] = useState({ x: 0, y: 0, active: false });
+
+  return (
+    <div
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setSpot({ x: e.clientX - r.left, y: e.clientY - r.top, active: true });
+      }}
+      onMouseLeave={() => setSpot((s) => ({ ...s, active: false }))}
+      className={cn("relative overflow-hidden", className)}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-px transition-opacity duration-300"
+        style={{
+          opacity: spot.active ? 1 : 0,
+          background: `radial-gradient(360px circle at ${spot.x}px ${spot.y}px, rgba(59,130,246,0.16), transparent 65%)`,
+        }}
+      />
+      <div className="relative z-10 h-full">{children}</div>
+    </div>
+  );
+}
+
 export function LandingPage() {
   const { user, switchDevRole } = useAuth();
   const navigate = useNavigate();
   const [activeDemoId, setActiveDemoId] = useState<string>("admin");
+  const [autoCycle, setAutoCycle] = useState(true);
   const [launchingRole, setLaunchingRole] = useState<UserRole | null>(null);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [heroScrollY, setHeroScrollY] = useState(0);
 
   const activeDemo = DEMO_SHOWCASES.find((d) => d.id === activeDemoId) ?? DEMO_SHOWCASES[0];
+
+  // Smooth scroll progress & hero 3D perspective scrub
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
+        setScrollProgress(Math.min(Math.max(y / maxScroll, 0), 1));
+        setHeroScrollY(Math.min(y, 500));
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+
+  // Gentle auto-cycle across the 4 live cursor demos
+  useEffect(() => {
+    if (!autoCycle) return;
+    const timer = window.setInterval(() => {
+      setActiveDemoId((prev) => {
+        const idx = DEMO_SHOWCASES.findIndex((d) => d.id === prev);
+        return DEMO_SHOWCASES[(idx + 1) % DEMO_SHOWCASES.length].id;
+      });
+    }, 8500);
+    return () => window.clearInterval(timer);
+  }, [autoCycle]);
 
   const handleOpenRole = async (role: UserRole) => {
     if (IS_DEMO_SWITCH_ENABLED) {
@@ -170,13 +332,23 @@ export function LandingPage() {
     navigate("/login");
   };
 
+  // Apple-style 3D tilt-to-flat scrub as visitor scrolls through hero
+  const tiltProgress = Math.min(heroScrollY / 320, 1);
+  const heroRotateX = (1 - tiltProgress) * 7;
+  const heroScale = 0.96 + tiltProgress * 0.04;
+
   return (
     <div className="min-h-[100dvh] bg-[#050507] text-zinc-100 selection:bg-blue-500/30">
-      {/* Apple-Style Sticky Frosted Glass Sub-Nav */}
+      {/* Apple-Style Sticky Frosted Glass Sub-Nav + Scroll Progress Hairline */}
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#050507]/80 backdrop-blur-xl">
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-blue-500 via-indigo-400 to-emerald-400 transition-[width] duration-100"
+          style={{ width: `${scrollProgress * 100}%` }}
+        />
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <a href="#top" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm">
+          <a href="#top" className="group flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm transition-transform duration-300 group-hover:scale-105">
               <GraduationCap className="h-4 w-4" />
             </div>
             <div className="leading-tight">
@@ -235,52 +407,83 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* HERO SECTION (Apple iPhone Pro Obsidian Aesthetic) */}
-      <section id="top" className="relative overflow-hidden px-4 pb-20 pt-14 sm:px-6 sm:pt-20 md:pb-28">
+      {/* HERO SECTION (Apple iPhone Pro Obsidian Aesthetic + Choreography + 3D Scroll Scrub) */}
+      <section id="top" className="relative overflow-hidden px-4 pb-16 pt-14 sm:px-6 sm:pt-20 md:pb-24">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-0 h-[520px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-b from-blue-600/20 via-indigo-600/10 to-transparent blur-3xl"
+          className="animate-glow-breathe pointer-events-none absolute left-1/2 top-0 h-[540px] w-[920px] rounded-full bg-gradient-to-b from-blue-600/25 via-indigo-600/12 to-transparent blur-3xl"
         />
 
         <div className="relative mx-auto max-w-5xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1 text-[11px] font-medium text-zinc-300 backdrop-blur-md">
+          <div
+            style={{ animationDelay: "40ms" }}
+            className="animate-apple-fade-up inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1 text-[11px] font-medium text-zinc-300 backdrop-blur-md"
+          >
             <Sparkles className="h-3.5 w-3.5 text-blue-400" />
             Kendra Labs presents EduCore 2.0 • Built for Indian CBSE &amp; ICSE Schools
           </div>
 
-          <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-[4.5rem] lg:leading-[1.04]">
+          <h1
+            style={{ animationDelay: "140ms" }}
+            className="animate-apple-fade-up mx-auto mt-6 max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-[4.5rem] lg:leading-[1.04]"
+          >
             School Intelligence.{" "}
-            <span className="bg-gradient-to-r from-blue-400 via-indigo-300 to-emerald-300 bg-clip-text text-transparent">
+            <span className="animate-gradient-text bg-gradient-to-r from-blue-400 via-indigo-300 to-emerald-300 bg-clip-text text-transparent">
               Reimagined.
             </span>
           </h1>
 
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg">
+          <p
+            style={{ animationDelay: "240ms" }}
+            className="animate-apple-fade-up mx-auto mt-5 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg"
+          >
             One multi-tenant ERP &amp; scoped AI-Native LMS unifying Principals, Teachers, Parents, and Students—with
             immutable ledgers, Google OR-Tools scheduling, and native iOS PWA speed.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div
+            style={{ animationDelay: "340ms" }}
+            className="animate-apple-fade-up mt-8 flex flex-wrap items-center justify-center gap-3"
+          >
             <button
               type="button"
               onClick={() => void handleOpenRole("admin")}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-zinc-950 shadow-lg transition hover:bg-zinc-200 active:scale-95"
+              className="group inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-zinc-950 shadow-lg transition hover:bg-zinc-200 active:scale-95"
             >
               {IS_DEMO_SWITCH_ENABLED ? "Launch Interactive Demo" : "Sign In to Campus"}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </button>
             <a
               href="#demos"
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 text-sm font-medium text-white backdrop-blur-md transition hover:bg-white/10"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 text-sm font-medium text-white backdrop-blur-md transition hover:bg-white/10 active:scale-95"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               Watch Live Product GIFs
             </a>
           </div>
 
-          {/* Hero Titanium Device Showcase */}
-          <div className="mt-14">
-            <div className="mx-auto max-w-5xl rounded-[24px] border border-white/15 bg-gradient-to-b from-zinc-800/80 to-zinc-950/90 p-2 shadow-[0_32px_100px_rgba(37,99,235,0.22)] sm:p-3">
+          {/* Hero Titanium Device Showcase with 3D Scroll Scrub & Floating Spec Pills */}
+          <div
+            style={{ animationDelay: "440ms", perspective: "1400px" }}
+            className="animate-apple-fade-up relative mt-14"
+          >
+            {/* Floating ambient feature badges on desktop */}
+            <div className="animate-float-slow pointer-events-none absolute -left-4 top-16 z-20 hidden rounded-2xl border border-white/15 bg-zinc-900/90 px-3.5 py-2 text-left text-xs shadow-xl backdrop-blur-md lg:block">
+              <p className="font-semibold text-emerald-400">0 Timetable Conflicts</p>
+              <p className="text-[11px] text-zinc-400">Google OR-Tools CP-SAT</p>
+            </div>
+            <div className="animate-float-delayed pointer-events-none absolute -right-4 bottom-16 z-20 hidden rounded-2xl border border-white/15 bg-zinc-900/90 px-3.5 py-2 text-left text-xs shadow-xl backdrop-blur-md lg:block">
+              <p className="font-semibold text-blue-400">Scoped pgvector RAG</p>
+              <p className="text-[11px] text-zinc-400">school + class + subject lock</p>
+            </div>
+
+            <div
+              style={{
+                transform: `rotateX(${heroRotateX}deg) scale(${heroScale})`,
+                transition: "transform 120ms ease-out",
+              }}
+              className="mx-auto max-w-5xl rounded-[24px] border border-white/15 bg-gradient-to-b from-zinc-800/80 to-zinc-950/90 p-2 shadow-[0_32px_100px_rgba(37,99,235,0.24)] sm:p-3"
+            >
               <div className="flex items-center justify-between rounded-t-2xl border-b border-white/10 bg-zinc-900/90 px-4 py-2.5">
                 <div className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
@@ -290,7 +493,13 @@ export function LandingPage() {
                 <span className="rounded-md bg-white/5 px-3 py-0.5 font-mono text-[11px] text-zinc-400">
                   educore.kendralabs.in — Live Interactive Capture
                 </span>
-                <span className="text-[11px] font-medium text-emerald-400">● Live</span>
+                <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                  </span>
+                  Live
+                </span>
               </div>
               <div className="overflow-hidden rounded-b-2xl bg-zinc-950">
                 <img
@@ -300,36 +509,46 @@ export function LandingPage() {
                 />
               </div>
             </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-400">
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-                Zero-Conflict OR-Tools Timetable
-              </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-                Scoped pgvector AI Tutor &amp; Quizzes
-              </span>
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
-                iOS Safari PWA + Light/Dark Mode
-              </span>
-            </div>
           </div>
         </div>
       </section>
 
+      {/* KINETIC CAPABILITY MARQUEE */}
+      <div className="overflow-hidden border-y border-white/10 bg-zinc-950 py-3.5">
+        <div className="animate-marquee items-center gap-8 text-xs font-medium tracking-wide text-zinc-400">
+          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
+            <span key={idx} className="inline-flex shrink-0 items-center gap-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+              <span>{item}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* INTERACTIVE DEMO GALLERY WITH CURSOR RECORDINGS (#demos) */}
-      <section id="demos" className="border-t border-white/10 bg-black px-4 py-20 sm:px-6 md:py-28">
+      <section id="demos" className="bg-black px-4 py-20 sm:px-6 md:py-28">
         <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-400">
-              Interactive Walkthroughs
-            </p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
-              See every feature in motion.
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
-              Real screen captures recorded directly from EduCore with live cursor interactions—no static mockups.
-            </p>
-          </div>
+          <Reveal className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-400">
+                Interactive Walkthroughs
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                See every feature in motion.
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
+                Real screen captures recorded directly from EduCore with live cursor interactions—no static mockups.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAutoCycle((prev) => !prev)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10"
+            >
+              {autoCycle ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {autoCycle ? "Auto-Cycle On" : "Auto-Cycle Paused"}
+            </button>
+          </Reveal>
 
           {/* Interactive Apple-style Chapter Selector Pills */}
           <div className="no-scrollbar touch-scroll mt-8 flex gap-2 overflow-x-auto pb-2">
@@ -339,9 +558,12 @@ export function LandingPage() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveDemoId(item.id)}
+                  onClick={() => {
+                    setActiveDemoId(item.id);
+                    setAutoCycle(false);
+                  }}
                   className={cn(
-                    "shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-all active:scale-95",
+                    "shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition-all duration-300 active:scale-95",
                     selected
                       ? "border-white bg-white text-zinc-950 shadow-sm"
                       : "border-white/15 bg-zinc-900/80 text-zinc-300 hover:border-white/30 hover:text-white",
@@ -353,9 +575,9 @@ export function LandingPage() {
             })}
           </div>
 
-          {/* Active Demo Stage */}
+          {/* Active Demo Stage with keyed transition */}
           <div className="mt-8 grid items-center gap-8 rounded-[28px] border border-white/10 bg-zinc-950/90 p-5 sm:p-8 lg:grid-cols-12">
-            <div className="space-y-5 lg:col-span-5">
+            <div key={`${activeDemo.id}-text`} className="animate-apple-fade-up space-y-5 lg:col-span-5">
               <span className="inline-block rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-[11px] font-semibold text-blue-300">
                 {activeDemo.tag}
               </span>
@@ -376,27 +598,22 @@ export function LandingPage() {
                   type="button"
                   disabled={launchingRole === activeDemo.role}
                   onClick={() => void handleOpenRole(activeDemo.role)}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-blue-600 px-5 text-xs font-semibold text-white transition hover:bg-blue-500 active:scale-95"
+                  className="group inline-flex h-10 items-center gap-2 rounded-full bg-blue-600 px-5 text-xs font-semibold text-white transition hover:bg-blue-500 active:scale-95"
                 >
                   {launchingRole === activeDemo.role
                     ? "Launching..."
                     : `Open Live ${activeDemo.role.charAt(0).toUpperCase() + activeDemo.role.slice(1)} Workspace`}
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </button>
               </div>
             </div>
 
-            <div className="flex justify-center lg:col-span-7">
+            <div key={`${activeDemo.id}-media`} className="animate-apple-scale-in flex justify-center lg:col-span-7">
               {activeDemo.isMobile ? (
-                /* Realistic iPhone Titanium Frame */
                 <div className="w-[290px] rounded-[42px] border-[4px] border-zinc-700 bg-zinc-900 p-2.5 shadow-[0_24px_80px_rgba(59,130,246,0.22)]">
                   <div className="mx-auto mb-2 h-5 w-24 rounded-full bg-black" />
                   <div className="overflow-hidden rounded-[30px] border border-white/10 bg-black">
-                    <img
-                      src={activeDemo.gif}
-                      alt={activeDemo.title}
-                      className="w-full object-cover"
-                    />
+                    <img src={activeDemo.gif} alt={activeDemo.title} className="w-full object-cover" />
                   </div>
                 </div>
               ) : (
@@ -409,22 +626,30 @@ export function LandingPage() {
 
           {/* Mini 3-up Preview Strip */}
           <div className="mt-6 grid gap-4 md:grid-cols-3">
-            {DEMO_SHOWCASES.filter((d) => d.id !== activeDemo.id).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveDemoId(item.id)}
-                className="group overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 p-4 text-left transition hover:border-white/25"
-              >
-                <div className="flex items-center justify-between text-[11px] font-semibold text-blue-400">
-                  <span>{item.tag}</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                </div>
-                <p className="mt-1.5 line-clamp-1 text-sm font-semibold text-white">{item.title}</p>
-                <div className="mt-3 h-36 overflow-hidden rounded-xl border border-white/10 bg-zinc-900">
-                  <img src={item.gif} alt={item.title} className="h-full w-full object-cover object-top" />
-                </div>
-              </button>
+            {DEMO_SHOWCASES.filter((d) => d.id !== activeDemo.id).map((item, idx) => (
+              <Reveal key={item.id} delayMs={idx * 90}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveDemoId(item.id);
+                    setAutoCycle(false);
+                  }}
+                  className="group w-full overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-white/25"
+                >
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-blue-400">
+                    <span>{item.tag}</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </div>
+                  <p className="mt-1.5 line-clamp-1 text-sm font-semibold text-white">{item.title}</p>
+                  <div className="mt-3 h-36 overflow-hidden rounded-xl border border-white/10 bg-zinc-900">
+                    <img
+                      src={item.gif}
+                      alt={item.title}
+                      className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  </div>
+                </button>
+              </Reveal>
             ))}
           </div>
         </div>
@@ -433,7 +658,7 @@ export function LandingPage() {
       {/* ALABASTER SECTION — 4 ROLE WORKSPACES (#roles) */}
       <section id="roles" className="bg-[#f5f5f7] px-4 py-20 text-zinc-950 sm:px-6 md:py-28">
         <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl">
+          <Reveal className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
               Four Dedicated Workspaces
             </p>
@@ -444,132 +669,149 @@ export function LandingPage() {
               Enforced end-to-end by FastAPI RBAC and Supabase Row-Level Security so each persona sees only what
               belongs to them. Click any card to preview it live.
             </p>
-          </div>
+          </Reveal>
 
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {ROLE_CARDS.map((card) => {
+            {ROLE_CARDS.map((card, idx) => {
               const Icon = card.icon;
               return (
-                <div
-                  key={card.role}
-                  className="flex flex-col justify-between rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600/10 text-blue-600">
-                      <Icon className="h-5 w-5" />
+                <Reveal key={card.role} delayMs={idx * 90}>
+                  <div className="group flex h-full flex-col justify-between rounded-3xl border border-zinc-200/80 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
+                    <div>
+                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600/10 text-blue-600 transition-transform duration-300 group-hover:scale-110">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                        {card.title}
+                      </p>
+                      <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">
+                        {card.headline}
+                      </h3>
+                      <p className="mt-2 text-xs leading-relaxed text-zinc-600">{card.desc}</p>
+                      <ul className="mt-4 space-y-1.5 border-t border-zinc-100 pt-3 text-xs text-zinc-700">
+                        {card.perks.map((p) => (
+                          <li key={p} className="flex items-center gap-2">
+                            <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
+                            {p}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
-                    <p className="mt-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                      {card.title}
-                    </p>
-                    <h3 className="mt-1 text-lg font-semibold tracking-tight text-zinc-950">
-                      {card.headline}
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-600">{card.desc}</p>
-                    <ul className="mt-4 space-y-1.5 border-t border-zinc-100 pt-3 text-xs text-zinc-700">
-                      {card.perks.map((p) => (
-                        <li key={p} className="flex items-center gap-2">
-                          <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-                          {p}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void handleOpenRole(card.role)}
-                    className="mt-6 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-zinc-950 text-xs font-semibold text-white transition hover:bg-zinc-800 active:scale-95"
-                  >
-                    {IS_DEMO_SWITCH_ENABLED ? `Preview ${card.role}` : "Sign In"}
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenRole(card.role)}
+                      className="mt-6 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-zinc-950 text-xs font-semibold text-white transition hover:bg-blue-600 active:scale-95"
+                    >
+                      {IS_DEMO_SWITCH_ENABLED ? `Preview ${card.role}` : "Sign In"}
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
+                </Reveal>
               );
             })}
           </div>
         </div>
       </section>
 
-      {/* APPLE BENTO ARCHITECTURE GRID (#architecture) */}
+      {/* APPLE BENTO ARCHITECTURE GRID WITH ANIMATED COUNTERS (#architecture) */}
       <section id="architecture" className="bg-white px-4 py-20 text-zinc-950 sm:px-6 md:py-28">
         <div className="mx-auto max-w-6xl">
-          <div className="max-w-2xl">
+          <Reveal className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
               Engineering &amp; AI Core
             </p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950 sm:text-5xl">
               Built like enterprise software. Feels like iOS.
             </h2>
-          </div>
+          </Reveal>
 
           <div className="mt-12 grid gap-4 md:grid-cols-6">
-            <div className="flex flex-col justify-between rounded-3xl border border-zinc-200 bg-[#f5f5f7] p-7 md:col-span-4">
-              <div>
-                <Cpu className="h-7 w-7 text-blue-600" />
-                <h3 className="mt-4 text-2xl font-semibold tracking-tight">
-                  Google OR-Tools CP-SAT Timetable Engine
-                </h3>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-600">
-                  Constraint-programming optimization generates weekly class and teacher schedules with strictly zero
-                  double-bookings—published instantaneously to teachers, students, and parents.
-                </p>
+            <Reveal delayMs={40} className="md:col-span-4">
+              <div className="flex h-full flex-col justify-between rounded-3xl border border-zinc-200 bg-[#f5f5f7] p-7 transition-shadow duration-300 hover:shadow-lg">
+                <div>
+                  <Cpu className="h-7 w-7 text-blue-600" />
+                  <h3 className="mt-4 text-2xl font-semibold tracking-tight">
+                    Google OR-Tools CP-SAT Timetable Engine
+                  </h3>
+                  <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-600">
+                    Constraint-programming optimization generates weekly class and teacher schedules with strictly zero
+                    double-bookings—published instantaneously to teachers, students, and parents.
+                  </p>
+                </div>
+                <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold text-zinc-800">
+                  <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">0 Teacher Clashes</span>
+                  <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">0 Class Clashes</span>
+                  <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">
+                    <CountUp to={24} suffix="+" /> Auto-Solved Slots
+                  </span>
+                </div>
               </div>
-              <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold text-zinc-800">
-                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">0 Teacher Clashes</span>
-                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">0 Class Clashes</span>
-                <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">Sub-second Solve</span>
-              </div>
-            </div>
+            </Reveal>
 
-            <div className="flex flex-col justify-between rounded-3xl bg-zinc-950 p-7 text-white md:col-span-2">
-              <div>
-                <Lock className="h-7 w-7 text-emerald-400" />
-                <h3 className="mt-4 text-xl font-semibold tracking-tight">100% Scoped pgvector RAG</h3>
-                <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-                  Every embedded chunk carries <code className="text-zinc-200">school_id</code>,{" "}
-                  <code className="text-zinc-200">class_id</code>, and{" "}
-                  <code className="text-zinc-200">subject_id</code>—zero cross-grade or cross-tenant leakage.
-                </p>
-              </div>
-              <p className="mt-6 text-3xl font-semibold text-emerald-400">768-dim</p>
-            </div>
+            <Reveal delayMs={120} className="md:col-span-2">
+              <SpotlightCard className="h-full rounded-3xl bg-zinc-950 p-7 text-white transition-transform duration-300 hover:-translate-y-0.5">
+                <div className="flex h-full flex-col justify-between">
+                  <div>
+                    <Lock className="h-7 w-7 text-emerald-400" />
+                    <h3 className="mt-4 text-xl font-semibold tracking-tight">100% Scoped pgvector RAG</h3>
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                      Every embedded chunk carries <code className="text-zinc-200">school_id</code>,{" "}
+                      <code className="text-zinc-200">class_id</code>, and{" "}
+                      <code className="text-zinc-200">subject_id</code>—zero cross-grade leakage.
+                    </p>
+                  </div>
+                  <p className="mt-6 text-3xl font-semibold text-emerald-400">
+                    <CountUp to={768} suffix="-dim" />
+                  </p>
+                </div>
+              </SpotlightCard>
+            </Reveal>
 
-            <div className="flex flex-col justify-between rounded-3xl border border-zinc-200 bg-zinc-50 p-7 md:col-span-2">
-              <div>
-                <CreditCard className="h-7 w-7 text-blue-600" />
-                <h3 className="mt-4 text-xl font-semibold tracking-tight">Immutable Ledgers</h3>
-                <p className="mt-2 text-xs leading-relaxed text-zinc-600">
-                  Append-only <code className="font-mono">fee_transactions</code>,{" "}
-                  <code className="font-mono">payroll_records</code>, and{" "}
-                  <code className="font-mono">audit_logs</code>—plus ReportLab PDF receipts &amp; payslips.
+            <Reveal delayMs={180} className="md:col-span-2">
+              <div className="flex h-full flex-col justify-between rounded-3xl border border-zinc-200 bg-zinc-50 p-7 transition-shadow duration-300 hover:shadow-lg">
+                <div>
+                  <CreditCard className="h-7 w-7 text-blue-600" />
+                  <h3 className="mt-4 text-xl font-semibold tracking-tight">Immutable Ledgers</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-zinc-600">
+                    Append-only <code className="font-mono">fee_transactions</code>,{" "}
+                    <code className="font-mono">payroll_records</code>, and{" "}
+                    <code className="font-mono">audit_logs</code>—plus ReportLab PDF receipts &amp; payslips.
+                  </p>
+                </div>
+                <p className="mt-6 text-sm font-semibold text-zinc-900">
+                  <CountUp to={7} /> RLS SQL Migrations
                 </p>
               </div>
-              <p className="mt-6 text-xs font-semibold text-zinc-900">PF • TDS • LOP Compliant</p>
-            </div>
+            </Reveal>
 
-            <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 p-7 text-white md:col-span-4">
-              <div>
-                <Camera className="h-7 w-7 text-blue-100" />
-                <h3 className="mt-4 text-2xl font-semibold tracking-tight">
-                  Gemini 2.5 Flash Multimodal Suite
-                </h3>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100">
-                  Board-photo OCR for teachers, CBSE blueprint question papers with marking schemes, 5-question practice
-                  quizzes, AI assignment grading suggestions, and a floating Personal RAG Copilot.
-                </p>
-              </div>
-              <div className="mt-6 flex flex-wrap gap-2 text-xs font-medium">
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">
-                  <Bot className="h-3.5 w-3.5" /> Role Copilot
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">
-                  <BarChart3 className="h-3.5 w-3.5" /> Live Recharts
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">
-                  <Smartphone className="h-3.5 w-3.5" /> iOS Installable PWA
-                </span>
-              </div>
-            </div>
+            <Reveal delayMs={240} className="md:col-span-4">
+              <SpotlightCard className="h-full rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 p-7 text-white transition-transform duration-300 hover:-translate-y-0.5">
+                <div className="flex h-full flex-col justify-between">
+                  <div>
+                    <Camera className="h-7 w-7 text-blue-100" />
+                    <h3 className="mt-4 text-2xl font-semibold tracking-tight">
+                      Gemini 2.5 Flash Multimodal Suite
+                    </h3>
+                    <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100">
+                      Board-photo OCR for teachers, CBSE blueprint question papers with marking schemes, 5-question
+                      practice quizzes, AI assignment grading suggestions, and a floating Personal RAG Copilot.
+                    </p>
+                  </div>
+                  <div className="mt-6 flex flex-wrap gap-2 text-xs font-medium">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">
+                      <Bot className="h-3.5 w-3.5" /> Role Copilot
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">
+                      <BarChart3 className="h-3.5 w-3.5" /> Live Recharts
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1">
+                      <Smartphone className="h-3.5 w-3.5" /> iOS Installable PWA
+                    </span>
+                  </div>
+                </div>
+              </SpotlightCard>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -577,7 +819,7 @@ export function LandingPage() {
       {/* FOUNDERS & COMPANY SECTION (#founders) */}
       <section id="founders" className="border-t border-white/10 bg-[#050507] px-4 py-20 text-white sm:px-6 md:py-28">
         <div className="mx-auto max-w-5xl">
-          <div className="text-center">
+          <Reveal className="text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1 text-[11px] font-medium text-zinc-300">
               <Building2 className="h-3.5 w-3.5 text-blue-400" />
               Kendra Labs
@@ -590,65 +832,71 @@ export function LandingPage() {
               timetable optimization, and scoped AI tutoring into a single fast product schools love using on any
               device.
             </p>
-          </div>
+          </Reveal>
 
           <div className="mt-12 grid gap-5 sm:grid-cols-2">
-            <div className="rounded-3xl border border-white/10 bg-zinc-950 p-7">
-              <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white">
-                  MR
+            <Reveal delayMs={80}>
+              <SpotlightCard className="h-full rounded-3xl border border-white/10 bg-zinc-950 p-7 transition-transform duration-300 hover:-translate-y-1">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white shadow-md">
+                    MR
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-white">Manish Ramlani</h3>
+                    <p className="text-xs font-medium text-blue-400">Co-Founder • Kendra Labs</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-white">Manish Ramlani</h3>
-                  <p className="text-xs font-medium text-blue-400">Co-Founder • Kendra Labs</p>
-                </div>
-              </div>
-              <p className="mt-4 text-sm leading-relaxed text-zinc-400">
-                Architecting EduCore&apos;s multi-tenant backend, immutable financial ledgers, PostgreSQL Row-Level
-                Security, OR-Tools scheduling engine, and scoped Gemini RAG pipelines.
-              </p>
-            </div>
+                <p className="mt-4 text-sm leading-relaxed text-zinc-400">
+                  Architecting EduCore&apos;s multi-tenant backend, immutable financial ledgers, PostgreSQL Row-Level
+                  Security, OR-Tools scheduling engine, and scoped Gemini RAG pipelines.
+                </p>
+              </SpotlightCard>
+            </Reveal>
 
-            <div className="rounded-3xl border border-white/10 bg-zinc-950 p-7">
-              <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-lg font-bold text-white">
-                  DT
+            <Reveal delayMs={180}>
+              <SpotlightCard className="h-full rounded-3xl border border-white/10 bg-zinc-950 p-7 transition-transform duration-300 hover:-translate-y-1">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-lg font-bold text-white shadow-md">
+                    DT
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-white">Dev Tekwani</h3>
+                    <p className="text-xs font-medium text-emerald-400">Co-Founder • Kendra Labs</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-white">Dev Tekwani</h3>
-                  <p className="text-xs font-medium text-emerald-400">Co-Founder • Kendra Labs</p>
-                </div>
-              </div>
-              <p className="mt-4 text-sm leading-relaxed text-zinc-400">
-                Driving product experience, iOS-first PWA design, interactive school workflows, campus trust telemetry,
-                and real-world adoption across Indian CBSE &amp; ICSE institutions.
-              </p>
-            </div>
+                <p className="mt-4 text-sm leading-relaxed text-zinc-400">
+                  Driving product experience, iOS-first PWA design, interactive school workflows, campus trust
+                  telemetry, and real-world adoption across Indian CBSE &amp; ICSE institutions.
+                </p>
+              </SpotlightCard>
+            </Reveal>
           </div>
 
           {/* Final Apple-Style CTA Banner */}
-          <div className="mt-14 rounded-[28px] border border-white/15 bg-gradient-to-b from-zinc-900 to-zinc-950 p-8 text-center sm:p-12">
-            <Layers className="mx-auto h-8 w-8 text-blue-400" />
-            <h3 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-4xl">
-              Experience EduCore live right now.
-            </h3>
-            <p className="mx-auto mt-3 max-w-xl text-sm text-zinc-400">
-              Jump directly into the Admin, Teacher, Parent, or Student workspace—no setup required.
-            </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              {(["admin", "teacher", "parent", "student"] as UserRole[]).map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => void handleOpenRole(role)}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-5 text-xs font-semibold capitalize text-white transition hover:border-white hover:bg-white hover:text-zinc-950 active:scale-95"
-                >
-                  <Award className="h-3.5 w-3.5" />
-                  Enter as {role}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Reveal delayMs={120}>
+            <SpotlightCard className="mt-14 rounded-[28px] border border-white/15 bg-gradient-to-b from-zinc-900 to-zinc-950 p-8 text-center sm:p-12">
+              <Layers className="mx-auto h-8 w-8 text-blue-400" />
+              <h3 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-4xl">
+                Experience EduCore live right now.
+              </h3>
+              <p className="mx-auto mt-3 max-w-xl text-sm text-zinc-400">
+                Jump directly into the Admin, Teacher, Parent, or Student workspace—no setup required.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                {(["admin", "teacher", "parent", "student"] as UserRole[]).map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => void handleOpenRole(role)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-5 text-xs font-semibold capitalize text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-zinc-950 active:scale-95"
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    Enter as {role}
+                  </button>
+                ))}
+              </div>
+            </SpotlightCard>
+          </Reveal>
         </div>
       </section>
 
