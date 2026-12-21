@@ -39,7 +39,7 @@ jobs:
       - name: Build Vite production bundle
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://educore-backend-production-6cf0d3a8.up.railway.app/api/v1' }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://educore-backend-production-10437837.up.railway.app/api/v1' }}
           VITE_ENABLE_DEMO_SWITCH: ${{ vars.VITE_ENABLE_DEMO_SWITCH || 'true' }}
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || '' }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY || '' }}
