@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  BarChart3,
   BookOpen,
   CalendarCheck,
   Camera,
@@ -14,7 +15,18 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
+import { CHART_COLORS, CHART_GRID_COLOR, CHART_TICK_STYLE, CHART_TOOLTIP_STYLE } from "@/components/charts/chartTheme";
 import { TimetableGrid } from "@/components/TimetableGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,6 +84,7 @@ export function TeacherDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [teacherChartMode, setTeacherChartMode] = useState<"roster" | "content">("roster");
 
   const rawTab = searchParams.get("tab") as TeacherTab | null;
   const activeTab: TeacherTab = rawTab && VALID_TEACHER_TABS.includes(rawTab) ? rawTab : "overview";
@@ -706,6 +719,138 @@ export function TeacherDashboard() {
                 <Button size="sm" variant="secondary" onClick={() => setActiveTab("ai-paper")}>
                   Open AI Paper Studio
                 </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Interactive Teaching & Payroll Graphs */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <BarChart3 className="h-4 w-4 text-primary" />
+                      {teacherChartMode === "roster" ? "Class Roster Strength" : "Notes & Homework Coverage"}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {teacherChartMode === "roster"
+                        ? "Enrolled students across your assigned subjects"
+                        : "Indexed RAG notes & assignments by subject"}
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setTeacherChartMode("roster")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                        teacherChartMode === "roster" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                      )}
+                    >
+                      Students
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTeacherChartMode("content")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                        teacherChartMode === "content" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                      )}
+                    >
+                      Notes &amp; Tasks
+                    </button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    {teacherChartMode === "roster" ? (
+                      <BarChart
+                        data={data.assigned_classes.map((ac) => ({
+                          name: `${ac.class_name.replace("Grade ", "G")} (${ac.subject_code})`,
+                          Students: ac.student_count,
+                        }))}
+                        margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                        <XAxis dataKey="name" tick={CHART_TICK_STYLE} />
+                        <YAxis allowDecimals={false} tick={CHART_TICK_STYLE} />
+                        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                        <Bar dataKey="Students" fill={CHART_COLORS.primary} radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    ) : (
+                      <BarChart
+                        data={data.assigned_classes.map((ac) => ({
+                          name: `${ac.class_name.replace("Grade ", "G")} (${ac.subject_code})`,
+                          Notes: scopedNotes.filter(
+                            (n) => n.class_id === ac.class_id && n.subject_id === ac.subject_id,
+                          ).length,
+                          Assignments: assignments.filter(
+                            (a) => a.class_id === ac.class_id && a.subject_id === ac.subject_id,
+                          ).length,
+                        }))}
+                        margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                        <XAxis dataKey="name" tick={CHART_TICK_STYLE} />
+                        <YAxis allowDecimals={false} tick={CHART_TICK_STYLE} />
+                        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        <Bar dataKey="Notes" fill={CHART_COLORS.emerald} radius={[5, 5, 0, 0]} />
+                        <Bar dataKey="Assignments" fill={CHART_COLORS.amber} radius={[5, 5, 0, 0]} />
+                      </BarChart>
+                    )}
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <IndianRupee className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      Payroll &amp; Deductions Trend (₹)
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Gross vs Net credited pay across processed cycles
+                    </CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab("payroll")}>
+                    Payslips
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={[...payrollHistory]
+                        .slice(0, 6)
+                        .reverse()
+                        .map((pr) => ({
+                          period: formatMonthYear(pr.pay_month, pr.pay_year),
+                          Gross: pr.gross_pay_inr,
+                          Net: pr.net_pay_inr,
+                          Deductions:
+                            pr.pf_deduction_inr + pr.tds_deduction_inr + pr.professional_tax_inr + pr.leave_deduction_inr,
+                        }))}
+                      margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                      <XAxis dataKey="period" tick={CHART_TICK_STYLE} />
+                      <YAxis tick={CHART_TICK_STYLE} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                      <Legend wrapperStyle={{ fontSize: "11px" }} />
+                      <Bar dataKey="Gross" fill={CHART_COLORS.muted} radius={[5, 5, 0, 0]} />
+                      <Bar dataKey="Net" fill={CHART_COLORS.emerald} radius={[5, 5, 0, 0]} />
+                      <Bar dataKey="Deductions" fill={CHART_COLORS.amber} radius={[5, 5, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </CardContent>
             </Card>
           </div>

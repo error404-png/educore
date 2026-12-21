@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  BarChart3,
   BellRing,
   CalendarCheck,
   CalendarDays,
@@ -16,13 +17,17 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 
+import { CHART_COLORS, CHART_GRID_COLOR, CHART_TICK_STYLE, CHART_TOOLTIP_STYLE } from "@/components/charts/chartTheme";
 import { TimetableGrid } from "@/components/TimetableGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,6 +74,7 @@ export function ParentDashboard() {
   const [analysisByStudent, setAnalysisByStudent] = useState<Record<string, ParentTrajectoryAnalysis>>({});
   const [masteryByStudent, setMasteryByStudent] = useState<Record<string, SubjectMasteryItem[]>>({});
   const [analyzing, setAnalyzing] = useState(false);
+  const [overviewChartMode, setOverviewChartMode] = useState<"exams" | "mastery">("exams");
 
   const [timetableSlots, setTimetableSlots] = useState<TimetableSlotItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -362,6 +368,129 @@ export function ParentDashboard() {
                     ? `Last Receipt: ${activeChild.fee_summary.last_receipt_number}`
                     : "No receipts issued yet"}
                 </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Interactive Progress & Attendance Charts */}
+          <div className="grid gap-4 lg:grid-cols-5">
+            <Card className="lg:col-span-3">
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <BarChart3 className="h-4 w-4 text-primary" />
+                      {overviewChartMode === "exams" ? "Subject Exam Scores (%)" : "AI Quiz Topic Mastery (%)"}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Live assessment &amp; mastery snapshot for {activeChild.full_name}
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setOverviewChartMode("exams")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                        overviewChartMode === "exams" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                      )}
+                    >
+                      Exams
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOverviewChartMode("mastery")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                        overviewChartMode === "mastery" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                      )}
+                    >
+                      AI Quizzes
+                    </button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    {overviewChartMode === "exams" ? (
+                      <BarChart data={chartData.rows} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                        <XAxis dataKey="subject" tick={CHART_TICK_STYLE} />
+                        <YAxis domain={[0, 100]} tick={CHART_TICK_STYLE} />
+                        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        {chartData.exams.map((exam, idx) => (
+                          <Bar
+                            key={exam}
+                            dataKey={exam}
+                            fill={idx === 0 ? CHART_COLORS.muted : CHART_COLORS.primary}
+                            radius={[5, 5, 0, 0]}
+                          />
+                        ))}
+                      </BarChart>
+                    ) : (
+                      <BarChart
+                        data={(masteryByStudent[activeChild.student_id] ?? []).map((m) => ({
+                          subject: m.subject_code,
+                          Mastery: m.average_pct,
+                          Latest: m.latest_pct,
+                        }))}
+                        margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                        <XAxis dataKey="subject" tick={CHART_TICK_STYLE} />
+                        <YAxis domain={[0, 100]} tick={CHART_TICK_STYLE} />
+                        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        <Bar dataKey="Mastery" name="Avg Mastery %" fill={CHART_COLORS.emerald} radius={[5, 5, 0, 0]} />
+                        <Bar dataKey="Latest" name="Latest Quiz %" fill={CHART_COLORS.primary} radius={[5, 5, 0, 0]} />
+                      </BarChart>
+                    )}
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-2">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  Attendance Distribution
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  {activeChild.attendance.total_days} recorded school days
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-col items-center">
+                <div className="h-48 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: "Present", value: activeChild.attendance.present_days, color: CHART_COLORS.emerald },
+                          { name: "Late", value: activeChild.attendance.late_days, color: CHART_COLORS.amber },
+                          { name: "Absent", value: activeChild.attendance.absent_days, color: CHART_COLORS.rose },
+                        ]}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={45}
+                        outerRadius={70}
+                        paddingAngle={3}
+                      >
+                        <Cell fill={CHART_COLORS.emerald} />
+                        <Cell fill={CHART_COLORS.amber} />
+                        <Cell fill={CHART_COLORS.rose} />
+                      </Pie>
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                      <Legend wrapperStyle={{ fontSize: "11px" }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <Button size="sm" variant="outline" className="mt-1 w-full" onClick={() => setActiveTab("performance")}>
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  Open AI Trajectory Analyzer
+                </Button>
               </CardContent>
             </Card>
           </div>

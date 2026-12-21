@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  BarChart3,
   BellRing,
   Building2,
   CalendarClock,
@@ -19,7 +20,18 @@ import {
   X,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
+import { CHART_COLORS, CHART_GRID_COLOR, CHART_TICK_STYLE, CHART_TOOLTIP_STYLE } from "@/components/charts/chartTheme";
 import { TimetableGrid } from "@/components/TimetableGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +76,7 @@ export function AdminDashboard() {
   const setActiveTab = (tab: AdminTab) => setSearchParams({ tab });
   const [directoryQuery, setDirectoryQuery] = useState("");
   const [directoryRoleFilter, setDirectoryRoleFilter] = useState<string>("all");
+  const [adminChartMode, setAdminChartMode] = useState<"fees" | "classes">("fees");
 
   // Record Fee Transaction Form
   const [feeStudentId, setFeeStudentId] = useState("");
@@ -400,6 +413,139 @@ export function AdminDashboard() {
 
       {activeTab === "overview" && (
         <>
+          {/* Interactive Analytics Row */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <BarChart3 className="h-4 w-4 text-primary" />
+                      {adminChartMode === "fees" ? "Student Fee Ledger (₹)" : "Section Strength"}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {adminChartMode === "fees"
+                        ? "Paid vs pending fee balance per student"
+                        : "Active student enrollment across sections"}
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-1">
+                    <button
+                      type="button"
+                      onClick={() => setAdminChartMode("fees")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                        adminChartMode === "fees" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                      )}
+                    >
+                      Fee Ledger
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdminChartMode("classes")}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                        adminChartMode === "classes" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                      )}
+                    >
+                      Classes
+                    </button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    {adminChartMode === "fees" ? (
+                      <BarChart
+                        data={studentBalances.map((sb) => ({
+                          name: sb.full_name.split(" ")[0],
+                          Paid: sb.summary.total_paid_inr,
+                          Pending: sb.summary.pending_balance_inr,
+                        }))}
+                        margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                        <XAxis dataKey="name" tick={CHART_TICK_STYLE} />
+                        <YAxis tick={CHART_TICK_STYLE} />
+                        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        <Bar dataKey="Paid" fill={CHART_COLORS.emerald} radius={[5, 5, 0, 0]} />
+                        <Bar dataKey="Pending" fill={CHART_COLORS.amber} radius={[5, 5, 0, 0]} />
+                      </BarChart>
+                    ) : (
+                      <BarChart
+                        data={data.class_summaries.map((c) => ({
+                          name: c.name.replace("Grade ", "G"),
+                          Students: c.student_count,
+                        }))}
+                        margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                        <XAxis dataKey="name" tick={CHART_TICK_STYLE} />
+                        <YAxis allowDecimals={false} tick={CHART_TICK_STYLE} />
+                        <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                        <Bar dataKey="Students" fill={CHART_COLORS.primary} radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    )}
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Building2 className="h-4 w-4 text-primary" />
+                      School &amp; Trust Performance (%)
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Attendance vs fee collection rate across trust campuses
+                    </CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setActiveTab("trust")}>
+                    Trust View
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={(trustCampuses.length > 0
+                        ? trustCampuses.map((c) => ({
+                            campus: c.branch_code,
+                            Attendance: c.attendance_rate_pct,
+                            FeeCollection: c.fee_collection_pct,
+                            ExamAvg: c.avg_exam_pct,
+                          }))
+                        : [
+                            {
+                              campus: data.school.code,
+                              Attendance: kpis.attendance_rate_pct,
+                              FeeCollection: collectionPct,
+                              ExamAvg: 85,
+                            },
+                          ])}
+                      margin={{ top: 8, right: 12, left: 0, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID_COLOR} />
+                      <XAxis dataKey="campus" tick={CHART_TICK_STYLE} />
+                      <YAxis domain={[0, 100]} tick={CHART_TICK_STYLE} />
+                      <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                      <Legend wrapperStyle={{ fontSize: "11px" }} />
+                      <Bar dataKey="Attendance" fill={CHART_COLORS.primary} radius={[5, 5, 0, 0]} />
+                      <Bar dataKey="FeeCollection" name="Fee Collection" fill={CHART_COLORS.emerald} radius={[5, 5, 0, 0]} />
+                      <Bar dataKey="ExamAvg" name="Exam Avg" fill={CHART_COLORS.muted} radius={[5, 5, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
           <div className="grid gap-6 lg:grid-cols-3">
             <Card id="classes" className="lg:col-span-2">
               <CardHeader>
