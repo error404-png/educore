@@ -252,10 +252,10 @@ export function AdminDashboard() {
   };
 
   if (loading) {
-    return <div className="text-sm text-slate-500">Loading school administration overview...</div>;
+    return <div className="text-sm text-muted-foreground">Loading school administration overview...</div>;
   }
   if (error || !data) {
-    return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>;
+    return <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</div>;
   }
 
   const { kpis } = data;
@@ -265,7 +265,7 @@ export function AdminDashboard() {
   return (
     <div className="space-y-4 md:space-y-6">
       {/* Desktop Admin Section Tabs (Mobile uses iOS bottom tab bar) */}
-      <div className="hidden flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm md:flex">
+      <div className="hidden flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-2 shadow-sm md:flex">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "overview" as AdminTab, label: "Overview & Approvals" },
@@ -282,7 +282,7 @@ export function AdminDashboard() {
                 "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
                 activeTab === tab.id
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100",
+                  : "text-muted-foreground hover:bg-muted",
               )}
             >
               {tab.label}
@@ -293,9 +293,9 @@ export function AdminDashboard() {
       </div>
 
       {statusBanner && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-900">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-xs text-foreground">
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-indigo-600" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
             {statusBanner}
           </span>
           <button type="button" className="shrink-0 font-semibold underline" onClick={() => setStatusBanner(null)}>
@@ -312,8 +312,8 @@ export function AdminDashboard() {
             <Users className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{kpis.total_students}</div>
-            <p className="mt-1 text-xs text-slate-500">
+            <div className="text-2xl font-bold text-foreground">{kpis.total_students}</div>
+            <p className="mt-1 text-xs text-muted-foreground">
               Across {kpis.total_classes} active sections • {kpis.attendance_rate_pct}% attendance
             </p>
           </CardContent>
@@ -322,24 +322,24 @@ export function AdminDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription>Teaching Faculty</CardDescription>
-            <UserCheck className="h-4 w-4 text-emerald-600" />
+            <UserCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{kpis.total_teachers}</div>
-            <p className="mt-1 text-xs text-slate-500">Active payroll &amp; class assignments</p>
+            <div className="text-2xl font-bold text-foreground">{kpis.total_teachers}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Active payroll &amp; class assignments</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription>Fee Collection (Ledger)</CardDescription>
-            <IndianRupee className="h-4 w-4 text-indigo-600" />
+            <IndianRupee className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{formatINR(kpis.fee_collected_inr)}</div>
-            <p className="mt-1 text-xs text-slate-500">
+            <div className="text-2xl font-bold text-foreground">{formatINR(kpis.fee_collected_inr)}</div>
+            <p className="mt-1 text-xs text-muted-foreground">
               {collectionPct}% of {formatINR(kpis.fee_billed_inr)} billed • Pending{" "}
-              <span className="font-medium text-amber-700">{formatINR(kpis.fee_pending_inr)}</span>
+              <span className="font-medium text-amber-600 dark:text-amber-400">{formatINR(kpis.fee_pending_inr)}</span>
             </p>
           </CardContent>
         </Card>
@@ -347,11 +347,11 @@ export function AdminDashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription>Pending Leave Requests</CardDescription>
-            <CalendarClock className="h-4 w-4 text-amber-600" />
+            <CalendarClock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-slate-900">{kpis.pending_leave_requests}</div>
-            <p className="mt-1 text-xs text-slate-500">Awaiting principal review</p>
+            <div className="text-2xl font-bold text-foreground">{kpis.pending_leave_requests}</div>
+            <p className="mt-1 text-xs text-muted-foreground">Awaiting principal review</p>
           </CardContent>
         </Card>
       </div>
@@ -372,10 +372,10 @@ export function AdminDashboard() {
               <CardContent>
                 <div className="space-y-2.5 md:hidden">
                   {data.class_summaries.map((cls) => (
-                    <div key={cls.id} className="flex items-center justify-between rounded-xl border bg-slate-50/70 p-3">
+                    <div key={cls.id} className="flex items-center justify-between rounded-xl border bg-muted/40 p-3">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{cls.name}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-semibold text-foreground">{cls.name}</p>
+                        <p className="text-xs text-muted-foreground">
                           {cls.room_number} • {cls.class_teacher}
                         </p>
                       </div>
@@ -387,7 +387,7 @@ export function AdminDashboard() {
                 <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b text-xs uppercase text-slate-500">
+                      <tr className="border-b text-xs uppercase text-muted-foreground">
                         <th className="py-2.5 pr-4">Class</th>
                         <th className="py-2.5 pr-4">Room</th>
                         <th className="py-2.5 pr-4">Class Teacher</th>
@@ -397,9 +397,9 @@ export function AdminDashboard() {
                     <tbody className="divide-y">
                       {data.class_summaries.map((cls) => (
                         <tr key={cls.id}>
-                          <td className="py-3 pr-4 font-medium text-slate-900">{cls.name}</td>
-                          <td className="py-3 pr-4 text-slate-600">{cls.room_number}</td>
-                          <td className="py-3 pr-4 text-slate-700">{cls.class_teacher}</td>
+                          <td className="py-3 pr-4 font-medium text-foreground">{cls.name}</td>
+                          <td className="py-3 pr-4 text-muted-foreground">{cls.room_number}</td>
+                          <td className="py-3 pr-4 text-foreground/90">{cls.class_teacher}</td>
                           <td className="py-3 text-right">
                             <Badge variant="secondary">{cls.student_count} students</Badge>
                           </td>
@@ -418,18 +418,18 @@ export function AdminDashboard() {
               </CardHeader>
               <CardContent className="space-y-3">
                 {data.pending_leave_requests.length === 0 ? (
-                  <p className="text-sm text-slate-500">No pending leave requests.</p>
+                  <p className="text-sm text-muted-foreground">No pending leave requests.</p>
                 ) : (
                   data.pending_leave_requests.map((lr) => (
-                    <div key={lr.id} className="rounded-lg border bg-slate-50 p-3">
+                    <div key={lr.id} className="rounded-lg border bg-muted/40 p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-slate-900">{lr.teacher_name}</p>
+                        <p className="text-sm font-semibold text-foreground">{lr.teacher_name}</p>
                         <Badge variant="warning" className="capitalize">
                           {lr.leave_type} • {lr.total_days}d
                         </Badge>
                       </div>
-                      <p className="mt-1 text-xs text-slate-600">{lr.reason}</p>
-                      <p className="mt-1.5 text-[11px] text-slate-500">
+                      <p className="mt-1 text-xs text-muted-foreground">{lr.reason}</p>
+                      <p className="mt-1.5 text-[11px] text-muted-foreground">
                         {lr.start_date} to {lr.end_date}
                       </p>
                       <div className="mt-3 flex gap-2">
@@ -444,7 +444,7 @@ export function AdminDashboard() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 flex-1 text-xs text-red-700 hover:bg-red-50"
+                          className="h-7 flex-1 text-xs text-destructive hover:bg-red-50"
                           onClick={() => void handleLeaveDecision(lr.id, "rejected")}
                         >
                           <X className="h-3.5 w-3.5" />
@@ -476,13 +476,13 @@ export function AdminDashboard() {
             <CardContent>
               <div className="space-y-2.5 md:hidden">
                 {data.recent_fee_transactions.map((tx) => (
-                  <div key={tx.id} className="rounded-xl border bg-slate-50/70 p-3 text-xs">
+                  <div key={tx.id} className="rounded-xl border bg-muted/40 p-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{tx.student_name ?? "Student"}</p>
-                        <p className="text-slate-600">{tx.fee_head}</p>
+                        <p className="text-sm font-semibold text-foreground">{tx.student_name ?? "Student"}</p>
+                        <p className="text-muted-foreground">{tx.fee_head}</p>
                       </div>
-                      <span className="text-sm font-bold text-slate-900">{formatINR(tx.amount_inr)}</span>
+                      <span className="text-sm font-bold text-foreground">{formatINR(tx.amount_inr)}</span>
                     </div>
                     <div className="mt-2 flex items-center justify-between">
                       <Badge
@@ -507,7 +507,7 @@ export function AdminDashboard() {
                           Receipt PDF
                         </Button>
                       ) : (
-                        <span className="text-slate-400">Demand Raised</span>
+                        <span className="text-muted-foreground">Demand Raised</span>
                       )}
                     </div>
                   </div>
@@ -517,7 +517,7 @@ export function AdminDashboard() {
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b text-xs uppercase text-slate-500">
+                    <tr className="border-b text-xs uppercase text-muted-foreground">
                       <th className="py-2.5 pr-4">Student</th>
                       <th className="py-2.5 pr-4">Fee Head</th>
                       <th className="py-2.5 pr-4">Type</th>
@@ -529,8 +529,8 @@ export function AdminDashboard() {
                   <tbody className="divide-y">
                     {data.recent_fee_transactions.map((tx) => (
                       <tr key={tx.id}>
-                        <td className="py-3 pr-4 font-medium text-slate-900">{tx.student_name ?? "Student"}</td>
-                        <td className="py-3 pr-4 text-slate-600">{tx.fee_head}</td>
+                        <td className="py-3 pr-4 font-medium text-foreground">{tx.student_name ?? "Student"}</td>
+                        <td className="py-3 pr-4 text-muted-foreground">{tx.fee_head}</td>
                         <td className="py-3 pr-4">
                           <Badge
                             variant={tx.transaction_type === "payment" ? "success" : "secondary"}
@@ -539,12 +539,12 @@ export function AdminDashboard() {
                             {tx.transaction_type}
                           </Badge>
                         </td>
-                        <td className="py-3 pr-4 text-xs text-slate-500">
+                        <td className="py-3 pr-4 text-xs text-muted-foreground">
                           {tx.receipt_number
                             ? `${tx.payment_mode?.toUpperCase()} • ${tx.receipt_number}`
                             : "Demand Raised"}
                         </td>
-                        <td className="py-3 pr-4 text-right font-semibold text-slate-900">
+                        <td className="py-3 pr-4 text-right font-semibold text-foreground">
                           {formatINR(tx.amount_inr)}
                         </td>
                         <td className="py-3 text-right">
@@ -563,7 +563,7 @@ export function AdminDashboard() {
                               PDF
                             </Button>
                           ) : (
-                            <span className="text-xs text-slate-400">-</span>
+                            <span className="text-xs text-muted-foreground">-</span>
                           )}
                         </td>
                       </tr>
@@ -589,11 +589,11 @@ export function AdminDashboard() {
             <CardContent>
               <form onSubmit={(e) => void handleRecordFee(e)} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Student</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Student</label>
                   <select
                     value={feeStudentId}
                     onChange={(e) => setFeeStudentId(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                    className="h-9 w-full rounded-md border border-input bg-background text-foreground px-3 text-sm"
                   >
                     {studentBalances.map((s) => (
                       <option key={s.student_id} value={s.student_id}>
@@ -604,11 +604,11 @@ export function AdminDashboard() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Entry Type</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Entry Type</label>
                     <select
                       value={feeTxType}
                       onChange={(e) => setFeeTxType(e.target.value as FeeTxType)}
-                      className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                      className="h-9 w-full rounded-md border border-input bg-background text-foreground px-3 text-sm"
                     >
                       <option value="payment">Payment</option>
                       <option value="charge">Fee Charge</option>
@@ -617,7 +617,7 @@ export function AdminDashboard() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Amount (INR)</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Amount (INR)</label>
                     <Input
                       type="number"
                       min={1}
@@ -629,21 +629,21 @@ export function AdminDashboard() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Fee Head</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Fee Head</label>
                   <Input value={feeHead} onChange={(e) => setFeeHead(e.target.value)} required />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Billing Period</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Billing Period</label>
                   <Input value={feePeriod} onChange={(e) => setFeePeriod(e.target.value)} />
                 </div>
                 {feeTxType === "payment" && (
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">Payment Mode</label>
+                      <label className="mb-1 block text-xs font-medium text-foreground/90">Payment Mode</label>
                       <select
                         value={feeMode}
                         onChange={(e) => setFeeMode(e.target.value as FeePaymentMode)}
-                        className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                        className="h-9 w-full rounded-md border border-input bg-background text-foreground px-3 text-sm"
                       >
                         <option value="upi">UPI</option>
                         <option value="neft">NEFT</option>
@@ -654,7 +654,7 @@ export function AdminDashboard() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">Reference ID</label>
+                      <label className="mb-1 block text-xs font-medium text-foreground/90">Reference ID</label>
                       <Input
                         value={feeRef}
                         onChange={(e) => setFeeRef(e.target.value)}
@@ -683,7 +683,7 @@ export function AdminDashboard() {
                   disabled={sendingReminders}
                   onClick={() => void handleSendFeeReminders()}
                 >
-                  <BellRing className="h-3.5 w-3.5 text-amber-600" />
+                  <BellRing className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                   {sendingReminders ? "Sending..." : "Send Automated Fee Reminders"}
                 </Button>
               </div>
@@ -691,11 +691,11 @@ export function AdminDashboard() {
             <CardContent>
               <div className="space-y-2.5 md:hidden">
                 {studentBalances.map((s) => (
-                  <div key={s.student_id} className="rounded-xl border bg-slate-50/70 p-3 text-xs">
+                  <div key={s.student_id} className="rounded-xl border bg-muted/40 p-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{s.full_name}</p>
-                        <p className="text-slate-500">
+                        <p className="text-sm font-semibold text-foreground">{s.full_name}</p>
+                        <p className="text-muted-foreground">
                           {s.class_name} • {s.admission_number}
                         </p>
                       </div>
@@ -703,18 +703,18 @@ export function AdminDashboard() {
                         {s.summary.pending_balance_inr === 0 ? "Cleared" : "Due"}
                       </Badge>
                     </div>
-                    <div className="mt-2 grid grid-cols-3 gap-2 rounded-lg bg-white p-2 text-center">
+                    <div className="mt-2 grid grid-cols-3 gap-2 rounded-lg bg-card p-2 text-center">
                       <div>
-                        <p className="text-[10px] text-slate-400">Billed</p>
+                        <p className="text-[10px] text-muted-foreground">Billed</p>
                         <p className="font-semibold">{formatINR(s.summary.total_charged_inr)}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400">Paid</p>
-                        <p className="font-semibold text-emerald-700">{formatINR(s.summary.total_paid_inr)}</p>
+                        <p className="text-[10px] text-muted-foreground">Paid</p>
+                        <p className="font-semibold text-emerald-600 dark:text-emerald-400">{formatINR(s.summary.total_paid_inr)}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400">Pending</p>
-                        <p className="font-bold text-slate-900">{formatINR(s.summary.pending_balance_inr)}</p>
+                        <p className="text-[10px] text-muted-foreground">Pending</p>
+                        <p className="font-bold text-foreground">{formatINR(s.summary.pending_balance_inr)}</p>
                       </div>
                     </div>
                   </div>
@@ -724,7 +724,7 @@ export function AdminDashboard() {
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b text-xs uppercase text-slate-500">
+                    <tr className="border-b text-xs uppercase text-muted-foreground">
                       <th className="py-2 pr-4">Student</th>
                       <th className="py-2 pr-4">Class</th>
                       <th className="py-2 pr-4 text-right">Billed</th>
@@ -737,15 +737,15 @@ export function AdminDashboard() {
                     {studentBalances.map((s) => (
                       <tr key={s.student_id}>
                         <td className="py-3 pr-4">
-                          <p className="font-medium text-slate-900">{s.full_name}</p>
-                          <p className="text-xs text-slate-400">{s.admission_number}</p>
+                          <p className="font-medium text-foreground">{s.full_name}</p>
+                          <p className="text-xs text-muted-foreground">{s.admission_number}</p>
                         </td>
-                        <td className="py-3 pr-4 text-xs text-slate-600">{s.class_name}</td>
+                        <td className="py-3 pr-4 text-xs text-muted-foreground">{s.class_name}</td>
                         <td className="py-3 pr-4 text-right">{formatINR(s.summary.total_charged_inr)}</td>
-                        <td className="py-3 pr-4 text-right text-emerald-700">
+                        <td className="py-3 pr-4 text-right text-emerald-600 dark:text-emerald-400">
                           {formatINR(s.summary.total_paid_inr)}
                         </td>
-                        <td className="py-3 pr-4 text-right font-semibold text-slate-900">
+                        <td className="py-3 pr-4 text-right font-semibold text-foreground">
                           {formatINR(s.summary.pending_balance_inr)}
                         </td>
                         <td className="py-3 text-right">
@@ -768,7 +768,7 @@ export function AdminDashboard() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Play className="h-4 w-4 text-emerald-600" />
+                <Play className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 Run Monthly Payroll
               </CardTitle>
               <CardDescription>
@@ -779,7 +779,7 @@ export function AdminDashboard() {
               <form onSubmit={(e) => void handleRunPayroll(e)} className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Month (1-12)</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Month (1-12)</label>
                     <Input
                       type="number"
                       min={1}
@@ -790,7 +790,7 @@ export function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Year</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Year</label>
                     <Input
                       type="number"
                       min={2020}
@@ -802,7 +802,7 @@ export function AdminDashboard() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Working Days</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Working Days</label>
                   <Input
                     type="number"
                     min={1}
@@ -827,18 +827,18 @@ export function AdminDashboard() {
             <CardContent>
               <div className="space-y-2.5 md:hidden">
                 {payrollRecords.map((pr) => (
-                  <div key={pr.id} className="rounded-xl border bg-slate-50/70 p-3 text-xs">
+                  <div key={pr.id} className="rounded-xl border bg-muted/40 p-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{pr.teacher_name ?? "Teacher"}</p>
-                        <p className="text-slate-500">
+                        <p className="text-sm font-semibold text-foreground">{pr.teacher_name ?? "Teacher"}</p>
+                        <p className="text-muted-foreground">
                           {formatMonthYear(pr.pay_month, pr.pay_year)} • {pr.payslip_number}
                         </p>
                       </div>
-                      <span className="text-sm font-bold text-emerald-700">{formatINR(pr.net_pay_inr)}</span>
+                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{formatINR(pr.net_pay_inr)}</span>
                     </div>
                     <div className="mt-2 flex items-center justify-between">
-                      <span className="text-slate-500">Gross {formatINR(pr.gross_pay_inr)}</span>
+                      <span className="text-muted-foreground">Gross {formatINR(pr.gross_pay_inr)}</span>
                       <Button
                         size="sm"
                         variant="outline"
@@ -858,7 +858,7 @@ export function AdminDashboard() {
               <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b text-xs uppercase text-slate-500">
+                    <tr className="border-b text-xs uppercase text-muted-foreground">
                       <th className="py-2 pr-4">Teacher</th>
                       <th className="py-2 pr-4">Period</th>
                       <th className="py-2 pr-4">Payslip #</th>
@@ -870,13 +870,13 @@ export function AdminDashboard() {
                   <tbody className="divide-y">
                     {payrollRecords.map((pr) => (
                       <tr key={pr.id}>
-                        <td className="py-3 pr-4 font-medium text-slate-900">{pr.teacher_name ?? "Teacher"}</td>
-                        <td className="py-3 pr-4 text-xs text-slate-600">
+                        <td className="py-3 pr-4 font-medium text-foreground">{pr.teacher_name ?? "Teacher"}</td>
+                        <td className="py-3 pr-4 text-xs text-muted-foreground">
                           {formatMonthYear(pr.pay_month, pr.pay_year)}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-500">{pr.payslip_number}</td>
+                        <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">{pr.payslip_number}</td>
                         <td className="py-3 pr-4 text-right">{formatINR(pr.gross_pay_inr)}</td>
-                        <td className="py-3 pr-4 text-right font-semibold text-emerald-700">
+                        <td className="py-3 pr-4 text-right font-semibold text-emerald-600 dark:text-emerald-400">
                           {formatINR(pr.net_pay_inr)}
                         </td>
                         <td className="py-3 text-right">
@@ -915,7 +915,7 @@ export function AdminDashboard() {
               <CardContent>
                 <form onSubmit={(e) => void handleGenerateTimetable(e)} className="space-y-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Days / Week</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Days / Week</label>
                     <Input
                       type="number"
                       min={5}
@@ -926,7 +926,7 @@ export function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Periods / Day</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Periods / Day</label>
                     <Input
                       type="number"
                       min={4}
@@ -937,7 +937,7 @@ export function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">
                       Weekly Periods / Subject
                     </label>
                     <Input
@@ -955,7 +955,7 @@ export function AdminDashboard() {
                 </form>
 
                 {ttResult && (
-                  <div className="mt-4 space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                  <div className="mt-4 space-y-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300">
                     <p className="font-semibold capitalize">
                       Status: {ttResult.status} ({ttResult.solver})
                     </p>
@@ -976,7 +976,7 @@ export function AdminDashboard() {
                   <select
                     value={ttClassFilter}
                     onChange={(e) => setTtClassFilter(e.target.value)}
-                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                    className="h-9 rounded-md border border-input bg-background text-foreground px-3 text-sm"
                   >
                     <option value="all">All Classes</option>
                     {data.class_summaries.map((c) => (
@@ -1017,7 +1017,7 @@ export function AdminDashboard() {
               <form onSubmit={(e) => void handleCreateClass(e)} className="space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Grade (1-12)</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Grade (1-12)</label>
                     <Input
                       type="number"
                       min={1}
@@ -1028,7 +1028,7 @@ export function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Section</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Section</label>
                     <Input
                       value={newSection}
                       onChange={(e) => setNewSection(e.target.value)}
@@ -1038,7 +1038,7 @@ export function AdminDashboard() {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Room Number</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Room Number</label>
                   <Input value={newRoom} onChange={(e) => setNewRoom(e.target.value)} />
                 </div>
                 <Button type="submit" className="w-full" disabled={creatingClass}>
@@ -1065,7 +1065,7 @@ export function AdminDashboard() {
                         "rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize",
                         directoryRoleFilter === r
                           ? "border-primary bg-primary text-primary-foreground"
-                          : "bg-white text-slate-600",
+                          : "bg-card text-muted-foreground",
                       )}
                     >
                       {r}
@@ -1074,7 +1074,7 @@ export function AdminDashboard() {
                 </div>
               </div>
               <div className="relative mt-2">
-                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400 md:top-2.5" />
+                <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground md:top-2.5" />
                 <Input
                   value={directoryQuery}
                   onChange={(e) => setDirectoryQuery(e.target.value)}
@@ -1099,12 +1099,12 @@ export function AdminDashboard() {
                   <>
                     <div className="space-y-2 md:hidden">
                       {filteredDir.map((u) => (
-                        <div key={u.id} className="flex items-center justify-between rounded-xl border bg-slate-50/70 p-3 text-xs">
+                        <div key={u.id} className="flex items-center justify-between rounded-xl border bg-muted/40 p-3 text-xs">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-slate-900">{u.full_name}</p>
-                            <p className="truncate text-slate-500">{u.email}</p>
+                            <p className="truncate text-sm font-semibold text-foreground">{u.full_name}</p>
+                            <p className="truncate text-muted-foreground">{u.email}</p>
                             {u.code_or_admission && (
-                              <p className="font-mono text-[11px] text-slate-400">{u.code_or_admission}</p>
+                              <p className="font-mono text-[11px] text-muted-foreground">{u.code_or_admission}</p>
                             )}
                           </div>
                           <Badge variant="outline" className="shrink-0 capitalize">
@@ -1117,7 +1117,7 @@ export function AdminDashboard() {
                     <div className="hidden overflow-x-auto md:block">
                       <table className="w-full text-left text-sm">
                         <thead>
-                          <tr className="border-b text-xs uppercase text-slate-500">
+                          <tr className="border-b text-xs uppercase text-muted-foreground">
                             <th className="py-2 pr-4">Name</th>
                             <th className="py-2 pr-4">Role</th>
                             <th className="py-2 pr-4">Email</th>
@@ -1127,14 +1127,14 @@ export function AdminDashboard() {
                         <tbody className="divide-y">
                           {filteredDir.map((u) => (
                             <tr key={u.id}>
-                              <td className="py-2.5 pr-4 font-medium text-slate-900">{u.full_name}</td>
+                              <td className="py-2.5 pr-4 font-medium text-foreground">{u.full_name}</td>
                               <td className="py-2.5 pr-4">
                                 <Badge variant="outline" className="capitalize">
                                   {u.role}
                                 </Badge>
                               </td>
-                              <td className="py-2.5 pr-4 text-xs text-slate-600">{u.email}</td>
-                              <td className="py-2.5 font-mono text-xs text-slate-500">{u.code_or_admission ?? "-"}</td>
+                              <td className="py-2.5 pr-4 text-xs text-muted-foreground">{u.email}</td>
+                              <td className="py-2.5 font-mono text-xs text-muted-foreground">{u.code_or_admission ?? "-"}</td>
                             </tr>
                           ))}
                         </tbody>

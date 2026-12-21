@@ -465,10 +465,10 @@ export function TeacherDashboard() {
   };
 
   if (loading) {
-    return <div className="text-sm text-slate-500">Loading teacher workspace...</div>;
+    return <div className="text-sm text-muted-foreground">Loading teacher workspace...</div>;
   }
   if (error || !data) {
-    return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>;
+    return <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</div>;
   }
 
   return (
@@ -493,7 +493,7 @@ export function TeacherDashboard() {
                 "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95",
                 activeTab === tab.id
                   ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                  : "border-slate-200 bg-white text-slate-600",
+                  : "border-border bg-card text-muted-foreground",
               )}
             >
               {tab.label}
@@ -506,7 +506,7 @@ export function TeacherDashboard() {
       </div>
 
       {/* Desktop Navigation Tabs */}
-      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-2 shadow-sm">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "overview" as TeacherTab, label: "Overview & Leaves" },
@@ -525,7 +525,7 @@ export function TeacherDashboard() {
                 "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
                 activeTab === tab.id
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100",
+                  : "text-muted-foreground hover:bg-muted",
               )}
             >
               {tab.label}
@@ -536,9 +536,9 @@ export function TeacherDashboard() {
       </div>
 
       {statusBanner && (
-        <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-900">
+        <div className="flex items-center justify-between rounded-lg border border-primary/25 bg-primary/10 px-4 py-2.5 text-xs text-foreground">
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-indigo-600" />
+            <CheckCircle2 className="h-4 w-4 text-primary" />
             {statusBanner}
           </span>
           <button type="button" className="font-semibold underline" onClick={() => setStatusBanner(null)}>
@@ -550,7 +550,7 @@ export function TeacherDashboard() {
       {activeTab === "overview" && (
         <>
           <div className="grid gap-4 md:grid-cols-3">
-            <Card className="border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Daily Attendance</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -559,7 +559,7 @@ export function TeacherDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   Record present/absent status for your assigned sections ({data.total_students_taught} students).
                 </p>
                 <Button size="sm" onClick={() => setActiveTab("attendance")}>
@@ -568,16 +568,16 @@ export function TeacherDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Assessments</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ClipboardEdit className="h-4 w-4 text-emerald-600" />
+                  <ClipboardEdit className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   Enter Exam Marks
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   Submit subject marks &amp; remarks with automatic CBSE grading.
                 </p>
                 <Button size="sm" variant="outline" onClick={() => setActiveTab("marks")}>
@@ -586,16 +586,16 @@ export function TeacherDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-amber-100 bg-gradient-to-br from-white to-amber-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Gemini 2.5 Flash</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Sparkles className="h-4 w-4 text-amber-600" />
+                  <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   AI Question Paper Studio
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   Generate CBSE blueprint question papers &amp; answer keys from your notes.
                 </p>
                 <Button size="sm" variant="secondary" onClick={() => setActiveTab("ai-paper")}>
@@ -616,18 +616,18 @@ export function TeacherDashboard() {
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-2">
                 {data.assigned_classes.map((item) => (
-                  <div key={`${item.class_id}-${item.subject_id}`} className="rounded-lg border bg-slate-50/70 p-4">
+                  <div key={`${item.class_id}-${item.subject_id}`} className="rounded-lg border bg-muted/40 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-semibold text-slate-900">{item.subject_name}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-semibold text-foreground">{item.subject_name}</p>
+                        <p className="text-xs text-muted-foreground">
                           {item.class_name} • {item.room_number ?? "Room TBD"}
                         </p>
                       </div>
                       <Badge variant="outline">{item.subject_code}</Badge>
                     </div>
                     <div className="mt-3 flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-1 text-slate-600">
+                      <span className="flex items-center gap-1 text-muted-foreground">
                         <Users className="h-3.5 w-3.5" />
                         {item.student_count} students
                       </span>
@@ -642,7 +642,7 @@ export function TeacherDashboard() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2">
-                    <IndianRupee className="h-4 w-4 text-emerald-600" />
+                    <IndianRupee className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     Latest Payslip
                   </CardTitle>
                   {data.latest_payslip && (
@@ -660,29 +660,29 @@ export function TeacherDashboard() {
               <CardContent>
                 {data.latest_payslip ? (
                   <div className="space-y-3 text-sm">
-                    <div className="rounded-lg bg-emerald-50 p-3 text-emerald-950">
-                      <p className="text-xs text-emerald-700">Net Credited Pay</p>
+                    <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-emerald-700 dark:text-emerald-300">
+                      <p className="text-xs text-emerald-600 dark:text-emerald-400">Net Credited Pay</p>
                       <p className="text-2xl font-bold">{formatINR(data.latest_payslip.net_pay_inr)}</p>
                     </div>
 
                     <div className="space-y-1.5 text-xs">
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>Gross Earnings</span>
-                        <span className="font-medium text-slate-900">
+                        <span className="font-medium text-foreground">
                           {formatINR(data.latest_payslip.gross_pay_inr)}
                         </span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>Employee PF (12%)</span>
-                        <span className="text-red-600">-{formatINR(data.latest_payslip.pf_deduction_inr)}</span>
+                        <span className="text-red-600 dark:text-red-400">-{formatINR(data.latest_payslip.pf_deduction_inr)}</span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>TDS Deduction</span>
-                        <span className="text-red-600">-{formatINR(data.latest_payslip.tds_deduction_inr)}</span>
+                        <span className="text-red-600 dark:text-red-400">-{formatINR(data.latest_payslip.tds_deduction_inr)}</span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
+                      <div className="flex justify-between text-muted-foreground">
                         <span>Professional Tax</span>
-                        <span className="text-red-600">
+                        <span className="text-red-600 dark:text-red-400">
                           -{formatINR(data.latest_payslip.professional_tax_inr)}
                         </span>
                       </div>
@@ -699,7 +699,7 @@ export function TeacherDashboard() {
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500">Payslips will appear once payroll runs.</p>
+                  <p className="text-sm text-muted-foreground">Payslips will appear once payroll runs.</p>
                 )}
               </CardContent>
             </Card>
@@ -718,7 +718,7 @@ export function TeacherDashboard() {
               <CardContent>
                 <form onSubmit={(e) => void handleSubmitLeave(e)} className="space-y-3">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Leave Type</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Leave Type</label>
                     <select
                       value={leaveType}
                       onChange={(e) => setLeaveType(e.target.value as LeaveType)}
@@ -732,16 +732,16 @@ export function TeacherDashboard() {
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">Start Date</label>
+                      <label className="mb-1 block text-xs font-medium text-foreground/90">Start Date</label>
                       <Input type="date" value={leaveStart} onChange={(e) => setLeaveStart(e.target.value)} required />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">End Date</label>
+                      <label className="mb-1 block text-xs font-medium text-foreground/90">End Date</label>
                       <Input type="date" value={leaveEnd} onChange={(e) => setLeaveEnd(e.target.value)} required />
                     </div>
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Reason</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Reason</label>
                     <Input
                       value={leaveReason}
                       onChange={(e) => setLeaveReason(e.target.value)}
@@ -766,13 +766,13 @@ export function TeacherDashboard() {
                 {data.leave_requests.map((lr) => (
                   <div
                     key={lr.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3 text-sm"
                   >
                     <div>
-                      <p className="font-medium capitalize text-slate-900">
+                      <p className="font-medium capitalize text-foreground">
                         {lr.leave_type} Leave ({lr.total_days} day{lr.total_days > 1 ? "s" : ""})
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {lr.start_date} to {lr.end_date} — {lr.reason}
                       </p>
                     </div>
@@ -809,11 +809,11 @@ export function TeacherDashboard() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Class</label>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Class</label>
                   <select
                     value={attClassId}
                     onChange={(e) => setAttClassId(e.target.value)}
-                    className="h-10 rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
+                    className="h-10 rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-sm"
                   >
                     {uniqueClasses.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -823,7 +823,7 @@ export function TeacherDashboard() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Date</label>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Date</label>
                   <Input type="date" value={attDate} onChange={(e) => setAttDate(e.target.value)} className="w-full sm:w-40" />
                 </div>
               </div>
@@ -831,17 +831,17 @@ export function TeacherDashboard() {
           </CardHeader>
           <CardContent className="space-y-4">
             {/* Quick summary & one-tap Mark All Present */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-emerald-700">
+                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                   Present: {attRows.filter((r) => r.attendance_status === "present").length}
                 </span>
-                <span className="text-slate-300">•</span>
-                <span className="font-semibold text-red-600">
+                <span className="text-border">•</span>
+                <span className="font-semibold text-red-600 dark:text-red-400">
                   Absent: {attRows.filter((r) => r.attendance_status === "absent").length}
                 </span>
-                <span className="text-slate-300">•</span>
-                <span className="font-semibold text-amber-600">
+                <span className="text-border">•</span>
+                <span className="font-semibold text-amber-600 dark:text-amber-400">
                   Late: {attRows.filter((r) => r.attendance_status === "late").length}
                 </span>
               </div>
@@ -853,7 +853,7 @@ export function TeacherDashboard() {
                   setAttRows((prev) => prev.map((item) => ({ ...item, attendance_status: "present" })))
                 }
               >
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 Mark All Present
               </Button>
             </div>
@@ -861,11 +861,11 @@ export function TeacherDashboard() {
             {/* Mobile stacked attendance cards */}
             <div className="space-y-2.5 md:hidden">
               {attRows.map((row) => (
-                <div key={row.student_id} className="rounded-xl border bg-white p-3.5 shadow-sm">
+                <div key={row.student_id} className="rounded-xl border bg-card p-3.5 shadow-sm">
                   <div className="mb-2.5 flex items-center justify-between">
                     <div>
-                      <p className="font-semibold text-slate-900">{row.full_name}</p>
-                      <p className="font-mono text-xs text-slate-500">Roll #{row.roll_number}</p>
+                      <p className="font-semibold text-foreground">{row.full_name}</p>
+                      <p className="font-mono text-xs text-muted-foreground">Roll #{row.roll_number}</p>
                     </div>
                     <Badge
                       variant={
@@ -900,7 +900,7 @@ export function TeacherDashboard() {
                               : st === "absent"
                                 ? "border-red-600 bg-red-600 text-white shadow-sm"
                                 : "border-amber-600 bg-amber-600 text-white shadow-sm"
-                            : "border-slate-200 bg-slate-50 text-slate-700",
+                            : "border-border bg-muted/50 text-muted-foreground",
                         )}
                       >
                         {st}
@@ -914,7 +914,7 @@ export function TeacherDashboard() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b text-xs uppercase text-slate-500">
+                  <tr className="border-b text-xs uppercase text-muted-foreground">
                     <th className="py-2 pr-4">Roll #</th>
                     <th className="py-2 pr-4">Student Name</th>
                     <th className="py-2 pr-4">Admission #</th>
@@ -924,9 +924,9 @@ export function TeacherDashboard() {
                 <tbody className="divide-y">
                   {attRows.map((row) => (
                     <tr key={row.student_id}>
-                      <td className="py-3 pr-4 font-mono text-xs text-slate-600">#{row.roll_number}</td>
-                      <td className="py-3 pr-4 font-medium text-slate-900">{row.full_name}</td>
-                      <td className="py-3 pr-4 text-xs text-slate-500">{row.admission_number ?? "-"}</td>
+                      <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">#{row.roll_number}</td>
+                      <td className="py-3 pr-4 font-medium text-foreground">{row.full_name}</td>
+                      <td className="py-3 pr-4 text-xs text-muted-foreground">{row.admission_number ?? "-"}</td>
                       <td className="py-3">
                         <div className="flex flex-wrap gap-1.5">
                           {(["present", "absent", "late", "excused"] as AttendanceStatusType[]).map((st) => (
@@ -948,7 +948,7 @@ export function TeacherDashboard() {
                                     : st === "absent"
                                       ? "border-red-600 bg-red-600 text-white"
                                       : "border-amber-600 bg-amber-600 text-white"
-                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                                  : "border-border bg-background text-foreground hover:bg-muted",
                               )}
                             >
                               {st}
@@ -980,18 +980,18 @@ export function TeacherDashboard() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <ClipboardEdit className="h-4 w-4 text-emerald-600" />
+                  <ClipboardEdit className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   Exam Marks Entry Grid
                 </CardTitle>
                 <CardDescription>Auto-calculates CBSE grades on save</CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Class &amp; Subject</label>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Class &amp; Subject</label>
                   <select
                     value={markAssignmentKey}
                     onChange={(e) => setMarkAssignmentKey(e.target.value)}
-                    className="h-10 rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
+                    className="h-10 rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-sm"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -1001,11 +1001,11 @@ export function TeacherDashboard() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">Exam</label>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">Exam</label>
                   <select
                     value={selectedExamId}
                     onChange={(e) => setSelectedExamId(e.target.value)}
-                    className="h-10 rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
+                    className="h-10 rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-sm"
                   >
                     {exams.map((ex) => (
                       <option key={ex.id} value={ex.id}>
@@ -1023,11 +1023,11 @@ export function TeacherDashboard() {
               {markRows.map((row) => {
                 const liveGrade = row.grade ?? computeCbseGradePreview(row.marks_obtained, row.max_marks);
                 return (
-                  <div key={row.student_id} className="space-y-2.5 rounded-xl border bg-white p-3.5 shadow-sm">
+                  <div key={row.student_id} className="space-y-2.5 rounded-xl border bg-card p-3.5 shadow-sm">
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="font-semibold text-slate-900">{row.full_name}</p>
-                        <p className="font-mono text-xs text-slate-500">
+                        <p className="font-semibold text-foreground">{row.full_name}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
                           Roll #{row.roll_number} • Max {row.max_marks}
                         </p>
                       </div>
@@ -1035,7 +1035,7 @@ export function TeacherDashboard() {
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600">Marks</label>
+                        <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Marks</label>
                         <Input
                           type="number"
                           min={0}
@@ -1059,7 +1059,7 @@ export function TeacherDashboard() {
                         />
                       </div>
                       <div className="col-span-2">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600">Teacher Remarks</label>
+                        <label className="mb-1 block text-[11px] font-medium text-muted-foreground">Teacher Remarks</label>
                         <Input
                           value={row.teacher_remarks ?? ""}
                           onChange={(e) =>
@@ -1081,7 +1081,7 @@ export function TeacherDashboard() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b text-xs uppercase text-slate-500">
+                  <tr className="border-b text-xs uppercase text-muted-foreground">
                     <th className="py-2 pr-4">Roll #</th>
                     <th className="py-2 pr-4">Student</th>
                     <th className="py-2 pr-4">Marks Obtained</th>
@@ -1093,8 +1093,8 @@ export function TeacherDashboard() {
                 <tbody className="divide-y">
                   {markRows.map((row) => (
                     <tr key={row.student_id}>
-                      <td className="py-2.5 pr-4 font-mono text-xs text-slate-600">#{row.roll_number}</td>
-                      <td className="py-2.5 pr-4 font-medium text-slate-900">{row.full_name}</td>
+                      <td className="py-2.5 pr-4 font-mono text-xs text-muted-foreground">#{row.roll_number}</td>
+                      <td className="py-2.5 pr-4 font-medium text-foreground">{row.full_name}</td>
                       <td className="py-2.5 pr-4">
                         <Input
                           type="number"
@@ -1111,7 +1111,7 @@ export function TeacherDashboard() {
                           className="w-24"
                         />
                       </td>
-                      <td className="py-2.5 pr-4 text-xs text-slate-500">{row.max_marks}</td>
+                      <td className="py-2.5 pr-4 text-xs text-muted-foreground">{row.max_marks}</td>
                       <td className="py-2.5 pr-4">
                         <Badge variant="outline">{row.grade ?? "-"}</Badge>
                       </td>
@@ -1150,7 +1150,7 @@ export function TeacherDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <IndianRupee className="h-4 w-4 text-emerald-600" />
+              <IndianRupee className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               Immutable Payroll History &amp; PDF Payslips
             </CardTitle>
             <CardDescription>Download official PDF payslips with PF, TDS, and LOP breakdown</CardDescription>
@@ -1159,24 +1159,24 @@ export function TeacherDashboard() {
             {/* Mobile stacked payslip cards */}
             <div className="space-y-3 md:hidden">
               {payrollHistory.map((pr) => (
-                <div key={pr.id} className="rounded-xl border bg-white p-3.5 shadow-sm">
+                <div key={pr.id} className="rounded-xl border bg-card p-3.5 shadow-sm">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-mono text-xs font-semibold text-slate-700">{pr.payslip_number}</p>
-                      <p className="mt-0.5 text-lg font-bold text-emerald-700">{formatINR(pr.net_pay_inr)}</p>
+                      <p className="font-mono text-xs font-semibold text-foreground/90">{pr.payslip_number}</p>
+                      <p className="mt-0.5 text-lg font-bold text-emerald-600 dark:text-emerald-400">{formatINR(pr.net_pay_inr)}</p>
                     </div>
                     <Button size="sm" variant="outline" onClick={() => void handleDownloadPayslip(pr)}>
                       <Download className="h-3.5 w-3.5" />
                       PDF
                     </Button>
                   </div>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t pt-2 text-xs text-slate-600">
+                  <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t pt-2 text-xs text-muted-foreground">
                     <span>Gross: {formatINR(pr.gross_pay_inr)}</span>
-                    <span className="text-red-600">
+                    <span className="text-red-600 dark:text-red-400">
                       Tax/PF: -{formatINR(pr.pf_deduction_inr + pr.tds_deduction_inr + pr.professional_tax_inr)}
                     </span>
                     {pr.leave_deduction_inr > 0 && (
-                      <span className="text-amber-700">LOP: -{formatINR(pr.leave_deduction_inr)}</span>
+                      <span className="text-amber-600 dark:text-amber-400">LOP: -{formatINR(pr.leave_deduction_inr)}</span>
                     )}
                   </div>
                 </div>
@@ -1186,7 +1186,7 @@ export function TeacherDashboard() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b text-xs uppercase text-slate-500">
+                  <tr className="border-b text-xs uppercase text-muted-foreground">
                     <th className="py-2 pr-4">Period</th>
                     <th className="py-2 pr-4">Payslip #</th>
                     <th className="py-2 pr-4 text-right">Gross</th>
@@ -1200,15 +1200,15 @@ export function TeacherDashboard() {
                   {payrollHistory.map((pr) => (
                     <tr key={pr.id}>
                       <td className="py-3 pr-4 font-medium">{formatMonthYear(pr.pay_month, pr.pay_year)}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-slate-600">{pr.payslip_number}</td>
+                      <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">{pr.payslip_number}</td>
                       <td className="py-3 pr-4 text-right">{formatINR(pr.gross_pay_inr)}</td>
-                      <td className="py-3 pr-4 text-right text-red-600">
+                      <td className="py-3 pr-4 text-right text-red-600 dark:text-red-400">
                         -{formatINR(pr.pf_deduction_inr + pr.tds_deduction_inr + pr.professional_tax_inr)}
                       </td>
-                      <td className="py-3 pr-4 text-right text-amber-700">
+                      <td className="py-3 pr-4 text-right text-amber-600 dark:text-amber-400">
                         {pr.leave_deduction_inr > 0 ? `-${formatINR(pr.leave_deduction_inr)}` : "-"}
                       </td>
-                      <td className="py-3 pr-4 text-right font-bold text-emerald-700">
+                      <td className="py-3 pr-4 text-right font-bold text-emerald-600 dark:text-emerald-400">
                         {formatINR(pr.net_pay_inr)}
                       </td>
                       <td className="py-3 text-right">
@@ -1241,11 +1241,11 @@ export function TeacherDashboard() {
             <CardContent>
               <form onSubmit={(e) => void handleUploadNote(e)} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Class &amp; Subject</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Class &amp; Subject</label>
                   <select
                     value={noteAssignmentKey}
                     onChange={(e) => setNoteAssignmentKey(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
+                    className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-sm"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -1255,7 +1255,7 @@ export function TeacherDashboard() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Note Title</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Note Title</label>
                   <Input
                     value={noteTitle}
                     onChange={(e) => setNoteTitle(e.target.value)}
@@ -1264,7 +1264,7 @@ export function TeacherDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Chapter</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Chapter</label>
                   <Input
                     value={noteChapter}
                     onChange={(e) => setNoteChapter(e.target.value)}
@@ -1272,7 +1272,7 @@ export function TeacherDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Upload PDF / TXT (Optional)</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Upload PDF / TXT (Optional)</label>
                   <Input
                     type="file"
                     accept=".pdf,.txt,.md"
@@ -1280,13 +1280,13 @@ export function TeacherDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Syllabus Content / Key Formulas</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Syllabus Content / Key Formulas</label>
                   <textarea
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     rows={4}
                     placeholder="Paste definitions, formulas, or solved examples to index for the Student AI Tutor..."
-                    className="w-full rounded-md border border-input bg-white p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="w-full rounded-md border border-input bg-background text-foreground p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
                 </div>
                 <Button type="submit" className="w-full" disabled={uploadingNote}>
@@ -1306,11 +1306,11 @@ export function TeacherDashboard() {
             </CardHeader>
             <CardContent className="space-y-3">
               {scopedNotes.map((n) => (
-                <div key={n.id} className="rounded-lg border bg-slate-50/70 p-3.5">
+                <div key={n.id} className="rounded-lg border bg-muted/40 p-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">{n.title}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-sm font-semibold text-foreground">{n.title}</p>
+                      <p className="text-xs text-muted-foreground">
                         {n.class_name} • {n.subject_name} ({n.subject_code}) • {n.chapter ?? "Notes"}
                       </p>
                     </div>
@@ -1318,7 +1318,7 @@ export function TeacherDashboard() {
                       {n.is_indexed ? "RAG Indexed" : "Pending"}
                     </Badge>
                   </div>
-                  {n.description && <p className="mt-1.5 text-xs text-slate-600">{n.description}</p>}
+                  {n.description && <p className="mt-1.5 text-xs text-muted-foreground">{n.description}</p>}
                 </div>
               ))}
             </CardContent>
@@ -1331,7 +1331,7 @@ export function TeacherDashboard() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Sparkles className="h-4 w-4 text-amber-600" />
+                <Sparkles className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 AI Question Paper Studio
               </CardTitle>
               <CardDescription>Generates CBSE blueprints grounded in your class notes</CardDescription>
@@ -1339,11 +1339,11 @@ export function TeacherDashboard() {
             <CardContent>
               <form onSubmit={(e) => void handleGenerateQuestionPaper(e)} className="space-y-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Class &amp; Subject</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Class &amp; Subject</label>
                   <select
                     value={paperAssignmentKey}
                     onChange={(e) => setPaperAssignmentKey(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
+                    className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-sm"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -1353,11 +1353,11 @@ export function TeacherDashboard() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Exam Title</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Exam Title</label>
                   <Input value={paperTitle} onChange={(e) => setPaperTitle(e.target.value)} required />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700">Focus Topics (Optional)</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Focus Topics (Optional)</label>
                   <Input
                     value={paperTopics}
                     onChange={(e) => setPaperTopics(e.target.value)}
@@ -1366,7 +1366,7 @@ export function TeacherDashboard() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Total Marks</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Total Marks</label>
                     <Input
                       type="number"
                       min={10}
@@ -1377,11 +1377,11 @@ export function TeacherDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">Difficulty</label>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Difficulty</label>
                     <select
                       value={paperDifficulty}
                       onChange={(e) => setPaperDifficulty(e.target.value as "easy" | "balanced" | "challenging")}
-                      className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
+                      className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-sm"
                     >
                       <option value="easy">Easy</option>
                       <option value="balanced">Balanced</option>
@@ -1389,7 +1389,7 @@ export function TeacherDashboard() {
                     </select>
                   </div>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-slate-700">
+                <label className="flex items-center gap-2 text-xs text-foreground/90">
                   <input
                     type="checkbox"
                     checked={includeAnswerKey}
@@ -1427,8 +1427,8 @@ export function TeacherDashboard() {
             <CardContent>
               {generatedPaper ? (
                 <div className="space-y-5 text-sm">
-                  <div className="rounded-lg border bg-slate-50 p-3 text-xs text-slate-600">
-                    <p className="font-semibold text-slate-800">General Instructions</p>
+                  <div className="rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+                    <p className="font-semibold text-foreground">General Instructions</p>
                     <ul className="mt-1 list-disc space-y-0.5 pl-4">
                       {generatedPaper.instructions.map((inst, i) => (
                         <li key={i}>{inst}</li>
@@ -1440,12 +1440,12 @@ export function TeacherDashboard() {
                     <div key={sIdx} className="space-y-2.5">
                       <div className="flex items-center justify-between border-b pb-1">
                         <h4 className="font-semibold text-primary">{sec.title}</h4>
-                        <span className="text-xs text-slate-500">{sec.description}</span>
+                        <span className="text-xs text-muted-foreground">{sec.description}</span>
                       </div>
                       {sec.questions.map((q) => (
-                        <div key={q.q_no} className="rounded-lg border bg-white p-3">
+                        <div key={q.q_no} className="rounded-lg border bg-card p-3">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-slate-900">
+                            <p className="text-foreground">
                               <span className="font-semibold">Q{q.q_no}.</span> {q.question}
                             </p>
                             <Badge variant="outline" className="shrink-0">
@@ -1453,7 +1453,7 @@ export function TeacherDashboard() {
                             </Badge>
                           </div>
                           {q.answer_key && (
-                            <p className="mt-2 rounded bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800">
+                            <p className="mt-2 rounded bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-600 dark:text-emerald-400">
                               <strong>Marking Key:</strong> {q.answer_key}
                             </p>
                           )}
@@ -1463,7 +1463,7 @@ export function TeacherDashboard() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-lg border border-dashed p-8 text-center text-sm text-slate-400">
+                <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
                   Generated CBSE sections, questions, Bloom levels, and answer keys will appear here.
                 </div>
               )}
@@ -1491,11 +1491,11 @@ export function TeacherDashboard() {
                 <CardDescription>Create homework &amp; track student submissions</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <form onSubmit={(e) => void handleCreateAssignment(e)} className="space-y-2.5 rounded-lg border bg-slate-50 p-3">
+                <form onSubmit={(e) => void handleCreateAssignment(e)} className="space-y-2.5 rounded-lg border bg-muted/40 p-3">
                   <select
                     value={asgAssignmentKey}
                     onChange={(e) => setAsgAssignmentKey(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-xs"
+                    className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-xs"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -1532,10 +1532,10 @@ export function TeacherDashboard() {
                   {assignments.map((a) => (
                     <div key={a.id} className="rounded-lg border p-3 text-xs">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-slate-900">{a.title}</p>
+                        <p className="font-semibold text-foreground">{a.title}</p>
                         <Badge variant="outline">{a.submissions_count} submitted</Badge>
                       </div>
-                      <p className="mt-1 text-slate-500">
+                      <p className="mt-1 text-muted-foreground">
                         {a.class_name} • {a.subject_name} • Due {a.due_date}
                       </p>
                     </div>
@@ -1550,11 +1550,11 @@ export function TeacherDashboard() {
                 <CardDescription>Direct communication with parents of your assigned students</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <form onSubmit={(e) => void handleSendMessage(e)} className="space-y-2.5 rounded-lg border bg-slate-50 p-3">
+                <form onSubmit={(e) => void handleSendMessage(e)} className="space-y-2.5 rounded-lg border bg-muted/40 p-3">
                   <select
                     value={msgContactKey}
                     onChange={(e) => setMsgContactKey(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-xs"
+                    className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-xs"
                   >
                     {contacts.map((c) => (
                       <option key={`${c.student_id}::${c.recipient_id}`} value={`${c.student_id}::${c.recipient_id}`}>
@@ -1581,13 +1581,13 @@ export function TeacherDashboard() {
 
                 <div className="max-h-60 space-y-2 overflow-y-auto">
                   {messages.map((m) => (
-                    <div key={m.id} className="rounded-lg border bg-white p-3 text-xs">
+                    <div key={m.id} className="rounded-lg border bg-card p-3 text-xs">
                       <div className="flex items-center justify-between">
-                        <p className="font-semibold text-slate-900">{m.subject}</p>
-                        <span className="text-[10px] text-slate-400">re {m.student_name}</span>
+                        <p className="font-semibold text-foreground">{m.subject}</p>
+                        <span className="text-[10px] text-muted-foreground">re {m.student_name}</span>
                       </div>
-                      <p className="mt-1 text-slate-600">{m.body}</p>
-                      <p className="mt-1 text-[10px] text-slate-400">
+                      <p className="mt-1 text-muted-foreground">{m.body}</p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">
                         {m.sender_name} → {m.recipient_name}
                       </p>
                     </div>

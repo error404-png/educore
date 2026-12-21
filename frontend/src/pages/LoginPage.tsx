@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { GraduationCap, Lock, Mail, Sparkles } from "lucide-react";
+import { GraduationCap, Lock, Mail, Moon, Sparkles, Sun } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/context/ThemeContext";
 import { IS_DEMO_SWITCH_ENABLED } from "@/lib/api";
 import { isSupabaseClientConfigured } from "@/lib/supabase";
 import type { UserRole } from "@/types/educore";
@@ -20,6 +21,7 @@ const ROLE_ROUTE: Record<UserRole, string> = {
 
 export function LoginPage() {
   const { user, demoAccounts, signInWithPassword, switchDevRole } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("admin@vbps.edu.in");
@@ -53,19 +55,29 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-foreground">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+        className="fixed right-4 top-[calc(1rem+env(safe-area-inset-top))] flex h-10 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium text-muted-foreground shadow-sm transition hover:bg-muted hover:text-foreground active:scale-95"
+      >
+        {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+        <span>{theme === "dark" ? "Light" : "Dark"}</span>
+      </button>
+
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
             <GraduationCap className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">EduCore</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">EduCore</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Multi-Tenant School ERP &amp; AI-Native LMS
           </p>
         </div>
 
-        <Card className="border-slate-200/80 shadow-md">
+        <Card className="shadow-sm">
           <CardHeader>
             <div className="flex items-center justify-between">
               <CardTitle>Sign in to your school portal</CardTitle>
@@ -80,11 +92,11 @@ export function LoginPage() {
           <CardContent>
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700" htmlFor="email">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="email">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground md:top-2.5" />
                   <Input
                     id="email"
                     type="email"
@@ -98,11 +110,11 @@ export function LoginPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-700" htmlFor="password">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="password">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground md:top-2.5" />
                   <Input
                     id="password"
                     type="password"
@@ -115,7 +127,7 @@ export function LoginPage() {
               </div>
 
               {error && (
-                <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                   {error}
                 </div>
               )}
@@ -128,15 +140,15 @@ export function LoginPage() {
         </Card>
 
         {IS_DEMO_SWITCH_ENABLED && (
-          <Card className="border-amber-300 bg-amber-50/70">
+          <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-1.5 text-sm text-amber-950">
-                <Sparkles className="h-4 w-4 text-amber-700" />
-                DEV Mode — Demo Quick-Switch
+              <CardTitle className="flex items-center gap-1.5 text-sm">
+                <Sparkles className="h-4 w-4 text-primary" />
+                Demo Quick-Switch
               </CardTitle>
-              <CardDescription className="text-xs text-amber-800">
+              <CardDescription className="text-xs">
                 Jump directly into any seeded role view (password for Supabase Auth is{" "}
-                <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">EduCore@123</code>).
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground">EduCore@123</code>).
               </CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-2 gap-2">
@@ -153,11 +165,11 @@ export function LoginPage() {
                   key={acc.role}
                   type="button"
                   onClick={() => void handleDevEnter(acc.role)}
-                  className="min-h-[60px] rounded-xl border border-amber-300 bg-white p-3 text-left transition hover:border-amber-500 hover:bg-amber-50 active:scale-95"
+                  className="min-h-[60px] rounded-xl border bg-muted/40 p-3 text-left transition hover:border-primary/40 hover:bg-muted active:scale-95"
                 >
-                  <p className="text-xs font-semibold capitalize text-slate-900">{acc.role}</p>
-                  <p className="truncate text-xs font-medium text-slate-700">{acc.full_name}</p>
-                  <p className="truncate text-[11px] text-slate-500">{acc.email}</p>
+                  <p className="text-xs font-semibold capitalize text-primary">{acc.role}</p>
+                  <p className="truncate text-xs font-medium text-foreground">{acc.full_name}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{acc.email}</p>
                 </button>
               ))}
             </CardContent>

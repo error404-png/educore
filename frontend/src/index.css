@@ -4,24 +4,46 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222.2 84% 4.9%;
+    color-scheme: light;
+    --background: 210 20% 98%;
+    --foreground: 222 28% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --primary: 226 70% 48%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 94%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 94%;
-    --muted-foreground: 215.4 16.3% 44%;
-    --accent: 210 40% 94%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 89%;
-    --input: 214.3 31.8% 89%;
-    --ring: 226 70% 48%;
-    --radius: 0.65rem;
+    --card-foreground: 222 28% 11%;
+    --primary: 226 68% 50%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 95%;
+    --secondary-foreground: 222 24% 18%;
+    --muted: 220 14% 95%;
+    --muted-foreground: 220 10% 45%;
+    --accent: 220 14% 94%;
+    --accent-foreground: 222 28% 14%;
+    --destructive: 0 74% 52%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 13% 90%;
+    --input: 220 13% 88%;
+    --ring: 226 68% 50%;
+    --radius: 0.7rem;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --background: 224 18% 7%;
+    --foreground: 210 20% 95%;
+    --card: 224 16% 10%;
+    --card-foreground: 210 20% 95%;
+    --primary: 224 82% 65%;
+    --primary-foreground: 224 20% 8%;
+    --secondary: 223 14% 15%;
+    --secondary-foreground: 210 20% 92%;
+    --muted: 223 14% 14%;
+    --muted-foreground: 215 14% 62%;
+    --accent: 223 14% 17%;
+    --accent-foreground: 210 20% 96%;
+    --destructive: 0 70% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 223 14% 18%;
+    --input: 223 14% 20%;
+    --ring: 224 82% 65%;
   }
 
   * {
@@ -31,6 +53,7 @@
 
   html,
   body {
+    @apply bg-background text-foreground antialiased;
     overscroll-behavior-y: contain;
     -webkit-text-size-adjust: 100%;
   }

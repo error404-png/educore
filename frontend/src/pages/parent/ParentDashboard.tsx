@@ -146,13 +146,13 @@ export function ParentDashboard() {
   };
 
   if (loading) {
-    return <div className="text-sm text-slate-500">Loading parent portal...</div>;
+    return <div className="text-sm text-muted-foreground">Loading parent portal...</div>;
   }
   if (error || !data) {
-    return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>;
+    return <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</div>;
   }
   if (!activeChild) {
-    return <div className="text-sm text-slate-500">No linked students found for this parent account.</div>;
+    return <div className="text-sm text-muted-foreground">No linked students found for this parent account.</div>;
   }
 
   const activeAnalysis = analysisByStudent[activeChild.student_id];
@@ -204,10 +204,10 @@ export function ParentDashboard() {
           {unreadNotifs.map((n) => (
             <div
               key={n.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-foreground"
             >
               <div className="flex items-center gap-2">
-                <BellRing className="h-4 w-4 text-amber-700" />
+                <BellRing className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 <span>
                   <strong>{n.title}:</strong> {n.message}
                 </span>
@@ -215,7 +215,7 @@ export function ParentDashboard() {
               <button
                 type="button"
                 onClick={() => void handleMarkNotifRead(n.id)}
-                className="font-semibold text-amber-900 underline"
+                className="font-semibold text-amber-600 dark:text-amber-400 underline"
               >
                 Mark Read
               </button>
@@ -225,10 +225,10 @@ export function ParentDashboard() {
       )}
 
       {/* Child Selector */}
-      <div className="flex flex-col gap-3 rounded-xl border bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-4">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Linked Children</p>
-          <p className="text-sm font-semibold text-slate-900">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Linked Children</p>
+          <p className="text-sm font-semibold text-foreground">
             Viewing records for {activeChild.full_name}
           </p>
         </div>
@@ -244,11 +244,11 @@ export function ParentDashboard() {
                   "shrink-0 rounded-lg border px-3.5 py-2 text-left text-xs transition-all active:scale-95",
                   selected
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100",
+                    : "border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <p className="font-semibold">{child.full_name}</p>
-                <p className={cn("text-[11px]", selected ? "text-indigo-100" : "text-slate-500")}>
+                <p className={cn("text-[11px]", selected ? "text-indigo-100" : "text-muted-foreground")}>
                   {child.class_name} • Roll #{child.roll_number}
                 </p>
               </button>
@@ -272,7 +272,7 @@ export function ParentDashboard() {
       </div>
 
       {/* Desktop Section Tabs (Mobile uses iOS Bottom Tab Bar) */}
-      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-2 shadow-sm">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "overview" as ParentTab, label: "Overview & Summary" },
@@ -288,7 +288,7 @@ export function ParentDashboard() {
                 "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
                 activeTab === tab.id
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100",
+                  : "text-muted-foreground hover:bg-muted",
               )}
             >
               {tab.label}
@@ -305,11 +305,11 @@ export function ParentDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardDescription>Attendance Percentage</CardDescription>
-                <CalendarCheck className="h-4 w-4 text-emerald-600" />
+                <CalendarCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-slate-900">{activeChild.attendance.percentage}%</div>
-                <p className="mt-1 text-xs text-slate-500">
+                <div className="text-3xl font-bold text-foreground">{activeChild.attendance.percentage}%</div>
+                <p className="mt-1 text-xs text-muted-foreground">
                   {activeChild.attendance.present_days} present, {activeChild.attendance.late_days} late,{" "}
                   {activeChild.attendance.absent_days} absent ({activeChild.attendance.total_days} days)
                 </p>
@@ -322,10 +322,10 @@ export function ParentDashboard() {
                 <CreditCard className="h-4 w-4 text-primary" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-slate-900">
+                <div className="text-3xl font-bold text-foreground">
                   {formatINR(activeChild.fee_summary.total_paid_inr)}
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Out of {formatINR(activeChild.fee_summary.total_charged_inr)} total billed
                 </p>
               </CardContent>
@@ -334,18 +334,18 @@ export function ParentDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardDescription>Pending Fee Balance</CardDescription>
-                <Receipt className="h-4 w-4 text-amber-600" />
+                <Receipt className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               </CardHeader>
               <CardContent>
                 <div className="flex items-center gap-2">
-                  <span className="text-3xl font-bold text-slate-900">
+                  <span className="text-3xl font-bold text-foreground">
                     {formatINR(activeChild.fee_summary.pending_balance_inr)}
                   </span>
                   <Badge variant={activeChild.fee_summary.pending_balance_inr === 0 ? "success" : "warning"}>
                     {activeChild.fee_summary.pending_balance_inr === 0 ? "Cleared" : "Due"}
                   </Badge>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {activeChild.fee_summary.last_receipt_number
                     ? `Last Receipt: ${activeChild.fee_summary.last_receipt_number}`
                     : "No receipts issued yet"}
@@ -356,7 +356,7 @@ export function ParentDashboard() {
 
           {/* Interactive Quick Action Cards */}
           <div className="grid gap-4 md:grid-cols-3">
-            <Card className="border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Gemini 2.5 Flash</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -365,7 +365,7 @@ export function ParentDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   Review subject-wise scores and get an AI-generated home study plan for {activeChild.full_name}.
                 </p>
                 <Button size="sm" onClick={() => setActiveTab("performance")}>
@@ -374,16 +374,16 @@ export function ParentDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Immutable Ledger</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Receipt className="h-4 w-4 text-emerald-600" />
+                  <Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   Fee Ledger &amp; PDF Receipts
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   View {activeChild.recent_fee_transactions.length} fee entries and download official PDF receipts.
                 </p>
                 <Button size="sm" variant="outline" onClick={() => setActiveTab("fees")}>
@@ -392,16 +392,16 @@ export function ParentDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-amber-100 bg-gradient-to-br from-white to-amber-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Schedule &amp; Faculty</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <MessageSquare className="h-4 w-4 text-amber-600" />
+                  <MessageSquare className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   Timetable &amp; Teacher Chat
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   Check today&apos;s periods or send a direct message to {activeChild.full_name}&apos;s teachers.
                 </p>
                 <Button size="sm" variant="secondary" onClick={() => setActiveTab("timetable")}>
@@ -430,10 +430,18 @@ export function ParentDashboard() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData.rows} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="subject" tick={{ fontSize: 12 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="subject" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "hsl(var(--card))",
+                      borderColor: "hsl(var(--border))",
+                      color: "hsl(var(--card-foreground))",
+                      borderRadius: "0.65rem",
+                      fontSize: "12px",
+                    }}
+                  />
                   <Legend />
                   {chartData.exams.map((exam, idx) => (
                     <Bar
@@ -449,7 +457,7 @@ export function ParentDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="border-indigo-200 bg-gradient-to-b from-indigo-50/50 to-white lg:col-span-2">
+        <Card className="border-primary/25 bg-card lg:col-span-2">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -481,22 +489,22 @@ export function ParentDashboard() {
                   >
                     {activeAnalysis.overall_trajectory.replace("_", " ")} • {activeAnalysis.average_percentage}% Avg
                   </Badge>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-muted-foreground">
                     {activeAnalysis.mode === "gemini_ai" ? "Gemini 2.5 Flash" : "Trajectory Engine"}
                   </span>
                 </div>
 
-                <p className="leading-relaxed text-slate-700">{activeAnalysis.summary}</p>
+                <p className="leading-relaxed text-foreground/90">{activeAnalysis.summary}</p>
 
                 <div className="flex flex-wrap gap-1.5">
                   {activeAnalysis.subject_deltas.map((sd) => (
                     <span
                       key={sd.subject}
-                      className="rounded-md border bg-white px-2 py-1 text-[11px] font-medium text-slate-700"
+                      className="rounded-md border bg-card px-2 py-1 text-[11px] font-medium text-foreground/90"
                     >
                       {sd.subject}: {sd.latest_pct}%{" "}
                       {sd.delta_pct !== 0 && (
-                        <span className={sd.delta_pct > 0 ? "text-emerald-600" : "text-red-600"}>
+                        <span className={sd.delta_pct > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
                           ({sd.delta_pct > 0 ? `+${sd.delta_pct}` : sd.delta_pct}%)
                         </span>
                       )}
@@ -505,8 +513,8 @@ export function ParentDashboard() {
                 </div>
 
                 <div>
-                  <p className="font-semibold text-emerald-800">Key Strengths</p>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600">
+                  <p className="font-semibold text-emerald-600 dark:text-emerald-400">Key Strengths</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                     {activeAnalysis.strengths.map((s, i) => (
                       <li key={i}>{s}</li>
                     ))}
@@ -514,8 +522,8 @@ export function ParentDashboard() {
                 </div>
 
                 <div>
-                  <p className="font-semibold text-indigo-900">Action Plan for Parents</p>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600">
+                  <p className="font-semibold text-primary">Action Plan for Parents</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                     {activeAnalysis.action_plan_for_parents.map((tip, i) => (
                       <li key={i}>{tip}</li>
                     ))}
@@ -523,7 +531,7 @@ export function ParentDashboard() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-lg border border-dashed border-indigo-200 bg-white p-4 text-center text-xs text-slate-500">
+              <div className="rounded-lg border border-dashed border-primary/25 bg-muted/30 p-4 text-center text-xs text-muted-foreground">
                 Click <strong>Analyze</strong> to generate subject deltas, strengths, and a personalized study plan
                 for {activeChild.full_name}.
               </div>
@@ -546,11 +554,11 @@ export function ParentDashboard() {
             {/* Mobile stacked fee cards */}
             <div className="space-y-2.5 md:hidden">
               {activeChild.recent_fee_transactions.map((tx) => (
-                <div key={tx.id} className="rounded-xl border bg-white p-3.5 shadow-sm">
+                <div key={tx.id} className="rounded-xl border bg-card p-3.5 shadow-sm">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-slate-900">{tx.fee_head}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="font-semibold text-foreground">{tx.fee_head}</p>
+                      <p className="text-xs text-muted-foreground">
                         {tx.billing_period ?? "-"} • {tx.receipt_number ?? "Fee Charge"}
                       </p>
                     </div>
@@ -562,7 +570,7 @@ export function ParentDashboard() {
                     </Badge>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between border-t pt-2">
-                    <span className="text-base font-bold text-slate-900">{formatINR(tx.amount_inr)}</span>
+                    <span className="text-base font-bold text-foreground">{formatINR(tx.amount_inr)}</span>
                     {tx.transaction_type === "payment" && (
                       <Button
                         size="sm"
@@ -586,7 +594,7 @@ export function ParentDashboard() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
               <thead>
-                <tr className="border-b text-xs uppercase text-slate-500">
+                <tr className="border-b text-xs uppercase text-muted-foreground">
                   <th className="py-2 pr-4">Description</th>
                   <th className="py-2 pr-4">Period</th>
                   <th className="py-2 pr-4">Type</th>
@@ -598,8 +606,8 @@ export function ParentDashboard() {
               <tbody className="divide-y">
                 {activeChild.recent_fee_transactions.map((tx) => (
                   <tr key={tx.id}>
-                    <td className="py-2.5 pr-4 font-medium text-slate-900">{tx.fee_head}</td>
-                    <td className="py-2.5 pr-4 text-xs text-slate-500">{tx.billing_period ?? "-"}</td>
+                    <td className="py-2.5 pr-4 font-medium text-foreground">{tx.fee_head}</td>
+                    <td className="py-2.5 pr-4 text-xs text-muted-foreground">{tx.billing_period ?? "-"}</td>
                     <td className="py-2.5 pr-4">
                       <Badge
                         variant={tx.transaction_type === "payment" ? "success" : "secondary"}
@@ -608,10 +616,10 @@ export function ParentDashboard() {
                         {tx.transaction_type}
                       </Badge>
                     </td>
-                    <td className="py-2.5 pr-4 text-xs text-slate-500">
+                    <td className="py-2.5 pr-4 text-xs text-muted-foreground">
                       {tx.receipt_number ?? "Fee Charge"}
                     </td>
-                    <td className="py-2.5 pr-4 text-right font-semibold text-slate-900">
+                    <td className="py-2.5 pr-4 text-right font-semibold text-foreground">
                       {formatINR(tx.amount_inr)}
                     </td>
                     <td className="py-2.5 text-right">
@@ -630,7 +638,7 @@ export function ParentDashboard() {
                           PDF
                         </Button>
                       ) : (
-                        <span className="text-xs text-slate-400">-</span>
+                        <span className="text-xs text-muted-foreground">-</span>
                       )}
                     </td>
                   </tr>
@@ -667,11 +675,11 @@ export function ParentDashboard() {
             <CardDescription>Communicate with {activeChild.full_name}&apos;s subject teachers</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <form onSubmit={(e) => void handleSendMessage(e)} className="space-y-2.5 rounded-lg border bg-slate-50 p-3">
+            <form onSubmit={(e) => void handleSendMessage(e)} className="space-y-2.5 rounded-lg border bg-muted/40 p-3">
               <select
                 value={activeRecipientId}
                 onChange={(e) => setRecipientId(e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-xs"
+                className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base md:h-9 md:text-xs"
               >
                 {childContacts.map((c) => (
                   <option key={c.recipient_id} value={c.recipient_id}>
@@ -700,13 +708,13 @@ export function ParentDashboard() {
               {messages
                 .filter((m) => m.student_id === activeChild.student_id)
                 .map((m) => (
-                  <div key={m.id} className="rounded-lg border bg-white p-2.5 text-xs">
+                  <div key={m.id} className="rounded-lg border bg-card p-2.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <p className="font-semibold text-slate-900">{m.subject}</p>
-                      <span className="text-[10px] capitalize text-slate-400">{m.sender_role}</span>
+                      <p className="font-semibold text-foreground">{m.subject}</p>
+                      <span className="text-[10px] capitalize text-muted-foreground">{m.sender_role}</span>
                     </div>
-                    <p className="mt-1 text-slate-600">{m.body}</p>
-                    <p className="mt-1 text-[10px] text-slate-400">
+                    <p className="mt-1 text-muted-foreground">{m.body}</p>
+                    <p className="mt-1 text-[10px] text-muted-foreground">
                       {m.sender_name} → {m.recipient_name}
                     </p>
                   </div>

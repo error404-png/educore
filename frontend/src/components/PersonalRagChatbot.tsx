@@ -113,21 +113,21 @@ export function PersonalRagChatbot() {
   return (
     <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 z-50 flex flex-col items-start md:bottom-5 md:left-5">
       {open && (
-        <div className="mb-2.5 flex h-[min(70dvh,520px)] w-[calc(100vw-1.5rem)] max-w-[400px] flex-col overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-2xl">
+        <div className="mb-2.5 flex h-[min(70dvh,520px)] w-[calc(100vw-1.5rem)] max-w-[400px] flex-col overflow-hidden rounded-2xl border bg-card text-card-foreground shadow-2xl">
           {/* Header */}
-          <div className="flex items-center justify-between border-b bg-gradient-to-r from-indigo-700 to-blue-700 px-4 py-3 text-white">
+          <div className="flex items-center justify-between border-b bg-primary px-4 py-3 text-primary-foreground">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-foreground/15">
                 <Bot className="h-4 w-4" />
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
                   <p className="text-sm font-semibold leading-none">EduCore AI Copilot</p>
-                  <Badge className="border-white/30 bg-white/15 px-1.5 py-0 text-[10px] capitalize text-white">
+                  <Badge className="border-primary-foreground/30 bg-primary-foreground/15 px-1.5 py-0 text-[10px] capitalize text-primary-foreground">
                     {user.role}
                   </Badge>
                 </div>
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-indigo-100">
+                <p className="mt-1 flex items-center gap-1 text-[11px] opacity-85">
                   <Lock className="h-3 w-3" />
                   Personal RAG • {user.full_name}
                 </p>
@@ -138,7 +138,7 @@ export function PersonalRagChatbot() {
                 type="button"
                 onClick={handleReset}
                 title="Clear conversation"
-                className="flex h-9 w-9 items-center justify-center rounded-md text-indigo-100 transition hover:bg-white/15 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-md opacity-80 transition hover:bg-primary-foreground/15 hover:opacity-100"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -146,7 +146,7 @@ export function PersonalRagChatbot() {
                 type="button"
                 onClick={() => setOpen(false)}
                 title="Minimize"
-                className="flex h-9 w-9 items-center justify-center rounded-md text-indigo-100 transition hover:bg-white/15 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-md opacity-80 transition hover:bg-primary-foreground/15 hover:opacity-100"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -154,7 +154,7 @@ export function PersonalRagChatbot() {
           </div>
 
           {/* Messages */}
-          <div ref={scrollRef} className="touch-scroll flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3.5">
+          <div ref={scrollRef} className="touch-scroll flex-1 space-y-3 overflow-y-auto bg-background p-3.5">
             {messages.map((msg, idx) => (
               <div
                 key={idx}
@@ -165,17 +165,17 @@ export function PersonalRagChatbot() {
                     "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-sm md:text-xs",
                     msg.role === "user"
                       ? "rounded-br-sm bg-primary text-primary-foreground"
-                      : "rounded-bl-sm border bg-white text-slate-800",
+                      : "rounded-bl-sm border bg-card text-card-foreground",
                   )}
                 >
                   <p className="whitespace-pre-line">{msg.content}</p>
 
                   {msg.role === "assistant" && msg.sources && msg.sources.length > 0 && (
-                    <div className="mt-2 border-t border-slate-100 pt-1.5">
+                    <div className="mt-2 border-t pt-1.5">
                       <button
                         type="button"
                         onClick={() => setExpandedSourcesIdx(expandedSourcesIdx === idx ? null : idx)}
-                        className="inline-flex min-h-[28px] items-center gap-1 text-[11px] font-medium text-indigo-600 hover:underline"
+                        className="inline-flex min-h-[28px] items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                       >
                         <Sparkles className="h-3 w-3" />
                         {msg.sources.length} RAG context sources
@@ -190,12 +190,12 @@ export function PersonalRagChatbot() {
                       {expandedSourcesIdx === idx && (
                         <div className="mt-1.5 space-y-1.5">
                           {msg.sources.map((src, sIdx) => (
-                            <div key={sIdx} className="rounded border bg-slate-50 p-2 text-[10px] text-slate-600">
-                              <div className="flex items-center justify-between font-semibold text-slate-800">
+                            <div key={sIdx} className="rounded border bg-muted/60 p-2 text-[10px] text-muted-foreground">
+                              <div className="flex items-center justify-between font-semibold text-foreground">
                                 <span>
                                   [{src.category}] {src.title}
                                 </span>
-                                <span className="font-mono text-indigo-600">
+                                <span className="font-mono text-primary">
                                   sim {src.similarity.toFixed(2)}
                                 </span>
                               </div>
@@ -212,7 +212,7 @@ export function PersonalRagChatbot() {
 
             {sending && (
               <div className="flex items-start">
-                <div className="rounded-2xl rounded-bl-sm border bg-white px-3.5 py-2 text-xs text-slate-500 shadow-sm">
+                <div className="rounded-2xl rounded-bl-sm border bg-card px-3.5 py-2 text-xs text-muted-foreground shadow-sm">
                   Retrieving your RAG records &amp; thinking...
                 </div>
               </div>
@@ -221,14 +221,14 @@ export function PersonalRagChatbot() {
 
           {/* Role-Specific Starter Chips */}
           {suggestions.length > 0 && (
-            <div className="no-scrollbar touch-scroll flex gap-1.5 overflow-x-auto border-t bg-white px-3 py-2">
+            <div className="no-scrollbar touch-scroll flex gap-1.5 overflow-x-auto border-t bg-card px-3 py-2">
               {suggestions.map((s, idx) => (
                 <button
                   key={idx}
                   type="button"
                   disabled={sending}
                   onClick={() => void sendPrompt(s)}
-                  className="min-h-[32px] shrink-0 rounded-full border border-indigo-200 bg-indigo-50/70 px-3 py-1 text-[11px] font-medium text-indigo-800 transition hover:bg-indigo-100 active:scale-95"
+                  className="min-h-[32px] shrink-0 rounded-full border bg-muted/60 px-3 py-1 text-[11px] font-medium text-foreground transition hover:bg-muted active:scale-95"
                 >
                   {s}
                 </button>
@@ -237,7 +237,7 @@ export function PersonalRagChatbot() {
           )}
 
           {/* Input Bar */}
-          <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t bg-white p-3">
+          <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t bg-card p-3">
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -261,7 +261,7 @@ export function PersonalRagChatbot() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="group flex min-h-[42px] items-center gap-2 rounded-full border border-indigo-500/30 bg-gradient-to-r from-indigo-700 to-blue-700 px-3.5 py-2 text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl active:scale-95 md:gap-2.5 md:px-4 md:py-2.5"
+        className="group flex min-h-[42px] items-center gap-2 rounded-full border border-primary/20 bg-primary px-3.5 py-2 text-primary-foreground shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl active:scale-95 md:gap-2.5 md:px-4 md:py-2.5"
       >
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
@@ -269,7 +269,7 @@ export function PersonalRagChatbot() {
         </span>
         <MessageSquare className="h-4 w-4" />
         <span className="text-xs font-semibold">AI Copilot</span>
-        <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] capitalize">
+        <span className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-[10px] capitalize">
           {user.role}
         </span>
       </button>

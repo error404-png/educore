@@ -148,10 +148,10 @@ export function StudentDashboard() {
   };
 
   if (loading) {
-    return <div className="text-sm text-slate-500">Loading student learning hub...</div>;
+    return <div className="text-sm text-muted-foreground">Loading student learning hub...</div>;
   }
   if (error || !data) {
-    return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>;
+    return <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">{error}</div>;
   }
 
   return (
@@ -173,7 +173,7 @@ export function StudentDashboard() {
               "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95",
               activeTab === tab.id
                 ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                : "border-slate-200 bg-white text-slate-600",
+                : "border-border bg-card text-muted-foreground",
             )}
           >
             {tab.label}
@@ -182,7 +182,7 @@ export function StudentDashboard() {
       </div>
 
       {/* Desktop Navigation Tabs */}
-      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-2 shadow-sm">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "overview" as StudentTab, label: "Overview & Subjects" },
@@ -199,7 +199,7 @@ export function StudentDashboard() {
                 "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
                 activeTab === tab.id
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100",
+                  : "text-muted-foreground hover:bg-muted",
               )}
             >
               {tab.label}
@@ -243,11 +243,11 @@ export function StudentDashboard() {
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2">
                 {data.recent_marks.slice(0, 4).map((m) => (
-                  <div key={m.id} className="rounded-lg border bg-slate-50 px-3 py-2 text-xs">
-                    <p className="font-semibold text-slate-900">
+                  <div key={m.id} className="rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+                    <p className="font-semibold text-foreground">
                       {m.subject_code}: {m.marks_obtained}/{m.max_marks}
                     </p>
-                    <p className="text-slate-500">
+                    <p className="text-muted-foreground">
                       {m.exam_name} ({m.grade ?? "-"})
                     </p>
                   </div>
@@ -258,11 +258,11 @@ export function StudentDashboard() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <CardDescription>Attendance Summary</CardDescription>
-                <CalendarCheck className="h-4 w-4 text-emerald-600" />
+                <CalendarCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-slate-900">{data.attendance.percentage}%</div>
-                <p className="mt-1 text-xs text-slate-500">
+                <div className="text-3xl font-bold text-foreground">{data.attendance.percentage}%</div>
+                <p className="mt-1 text-xs text-muted-foreground">
                   {data.attendance.present_days} present • {data.attendance.late_days} late •{" "}
                   {data.attendance.absent_days} absent
                 </p>
@@ -272,7 +272,7 @@ export function StudentDashboard() {
 
           {/* Quick Launch Cards */}
           <div className="grid gap-4 md:grid-cols-3">
-            <Card className="border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Syllabus-Locked RAG</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
@@ -281,7 +281,7 @@ export function StudentDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   Ask doubts grounded in {data.ai_tutor_scope.indexed_notes_count} indexed class notes.
                 </p>
                 <Button size="sm" onClick={() => setActiveTab("ai-tutor")}>
@@ -290,16 +290,16 @@ export function StudentDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Homework</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ClipboardList className="h-4 w-4 text-emerald-600" />
+                  <ClipboardList className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   Assignments ({assignments.length})
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   {assignments.filter((a) => !a.my_submission_status).length} pending homework submission(s).
                 </p>
                 <Button size="sm" variant="outline" onClick={() => setActiveTab("assignments")}>
@@ -308,16 +308,16 @@ export function StudentDashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-amber-100 bg-gradient-to-br from-white to-amber-50/40">
+            <Card className="border-border bg-card">
               <CardHeader className="pb-2">
                 <CardDescription>Study Vault</CardDescription>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <FileText className="h-4 w-4 text-amber-600" />
+                  <FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                   Class Notes ({data.recent_notes.length})
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="mb-3 text-xs text-slate-600">
+                <p className="mb-3 text-xs text-muted-foreground">
                   Browse indexed PDFs &amp; chapter summaries uploaded by your teachers.
                 </p>
                 <Button size="sm" variant="secondary" onClick={() => setActiveTab("notes")}>
@@ -329,12 +329,12 @@ export function StudentDashboard() {
 
           {/* Enrolled Subjects Grid */}
           <section id="subjects" className="space-y-3">
-            <h2 className="text-base font-semibold text-slate-900">Enrolled Subjects</h2>
+            <h2 className="text-base font-semibold text-foreground">Enrolled Subjects</h2>
             <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
               {data.subjects.map((sub) => (
                 <Card
                   key={String(sub.id)}
-                  className="cursor-pointer transition-all hover:border-indigo-300 active:scale-[0.99]"
+                  className="cursor-pointer transition-all hover:border-primary/40 active:scale-[0.99]"
                   onClick={() => {
                     setSelectedSubjectId(String(sub.id));
                     setActiveTab("ai-tutor");
@@ -349,7 +349,7 @@ export function StudentDashboard() {
                     <CardDescription className="text-xs">Faculty: {sub.teacher_name}</CardDescription>
                   </CardHeader>
                   <CardContent className="flex items-center justify-between">
-                    <p className="text-xs font-medium text-slate-600">
+                    <p className="text-xs font-medium text-muted-foreground">
                       {sub.notes_count} indexed study note{Number(sub.notes_count) === 1 ? "" : "s"}
                     </p>
                     <span className="text-[11px] font-semibold text-primary">Ask AI →</span>
@@ -373,12 +373,12 @@ export function StudentDashboard() {
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             {data.recent_notes.map((note) => (
-              <div key={note.id} className="flex flex-col justify-between rounded-xl border bg-slate-50/70 p-4">
+              <div key={note.id} className="flex flex-col justify-between rounded-xl border bg-muted/40 p-4">
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">{note.title}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-sm font-semibold text-foreground">{note.title}</p>
+                      <p className="text-xs text-muted-foreground">
                         {note.subject_name} • {note.chapter ?? "Notes"} • By{" "}
                         {note.uploaded_by_name ?? "Teacher"}
                       </p>
@@ -387,7 +387,7 @@ export function StudentDashboard() {
                       {note.is_indexed ? "RAG Indexed" : "Pending"}
                     </Badge>
                   </div>
-                  {note.description && <p className="mt-2 text-xs text-slate-600">{note.description}</p>}
+                  {note.description && <p className="mt-2 text-xs text-muted-foreground">{note.description}</p>}
                 </div>
                 <div className="mt-3 flex justify-end">
                   <Button
@@ -411,14 +411,14 @@ export function StudentDashboard() {
 
       {/* Scoped AI Doubt-Solver */}
       {activeTab === "ai-tutor" && (
-        <Card id="ai-tutor" className="border-indigo-200 bg-gradient-to-b from-indigo-50/50 to-white">
+        <Card id="ai-tutor" className="border-primary/25 bg-card">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-primary" />
                 Scoped AI Doubt-Solver
               </CardTitle>
-              <Badge variant="outline" className="bg-white text-[11px]">
+              <Badge variant="outline" className="bg-card text-[11px]">
                 Gemini 2.5 Flash • RAG
               </Badge>
             </div>
@@ -428,8 +428,8 @@ export function StudentDashboard() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-700">
-              <Lock className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+            <div className="flex items-center gap-2 rounded-lg border border-primary/25 bg-card px-3 py-2 text-xs text-foreground/90">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span>
                 Syllabus lock: <strong>{data.class_name}</strong> ({data.ai_tutor_scope.indexed_notes_count} indexed
                 notes)
@@ -444,7 +444,7 @@ export function StudentDashboard() {
                   type="button"
                   disabled={asking}
                   onClick={() => void submitTutorQuestion(chip)}
-                  className="shrink-0 rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 shadow-sm transition-all hover:bg-indigo-50 active:scale-95 disabled:opacity-50"
+                  className="shrink-0 rounded-full border border-primary/25 bg-card px-3 py-1.5 text-xs font-medium text-primary shadow-sm transition-all hover:bg-primary/10 active:scale-95 disabled:opacity-50"
                 >
                   {chip}
                 </button>
@@ -454,14 +454,14 @@ export function StudentDashboard() {
             <form onSubmit={(e) => void handleAskTutor(e)} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="subject-select">
+                  <label className="mb-1 block text-xs font-medium text-foreground/90" htmlFor="subject-select">
                     Subject Scope
                   </label>
                   <select
                     id="subject-select"
                     value={selectedSubjectId}
                     onChange={(e) => setSelectedSubjectId(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring md:h-9 md:text-sm"
+                    className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring md:h-9 md:text-sm"
                   >
                     {data.subjects.map((s) => (
                       <option key={String(s.id)} value={String(s.id)}>
@@ -472,7 +472,7 @@ export function StudentDashboard() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="doubt-input">
+                  <label className="mb-1 block text-xs font-medium text-foreground/90" htmlFor="doubt-input">
                     Ask a syllabus question
                   </label>
                   <div className="flex flex-col gap-2 sm:flex-row">
@@ -481,7 +481,7 @@ export function StudentDashboard() {
                       value={question}
                       onChange={(e) => setQuestion(e.target.value)}
                       placeholder="e.g., How does discriminant D determine roots?"
-                      className="bg-white"
+                      className="bg-card"
                     />
                     <Button type="submit" className="w-full sm:w-auto" disabled={asking || !question.trim()}>
                       <Send className="h-4 w-4" />
@@ -493,42 +493,42 @@ export function StudentDashboard() {
             </form>
 
             {tutorError && (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
                 {tutorError}
               </div>
             )}
 
             <div className="space-y-3">
               {chatHistory.map((turn, idx) => (
-                <div key={idx} className="space-y-2.5 rounded-xl border bg-white p-4 shadow-sm">
+                <div key={idx} className="space-y-2.5 rounded-xl border bg-card p-4 shadow-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-indigo-700">
+                    <p className="text-xs font-semibold text-primary">
                       {turn.subjectName} — “{turn.question}”
                     </p>
                     <Badge variant={turn.response.status === "gemini_rag" ? "success" : "secondary"}>
                       {turn.response.status === "gemini_rag" ? "Gemini 2.5 Flash" : "Scoped Local RAG"}
                     </Badge>
                   </div>
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-slate-800">
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
                     {turn.response.answer}
                   </p>
                   {turn.response.citations.length > 0 && (
                     <div className="border-t pt-2.5">
-                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                         Retrieved Syllabus Chunks
                       </p>
                       <div className="space-y-1.5">
                         {turn.response.citations.slice(0, 2).map((cit, cIdx) => (
-                          <div key={cIdx} className="rounded-md border bg-slate-50 p-2 text-xs">
-                            <div className="flex items-center justify-between gap-2 font-medium text-slate-700">
+                          <div key={cIdx} className="rounded-md border bg-muted/40 p-2 text-xs">
+                            <div className="flex items-center justify-between gap-2 font-medium text-foreground/90">
                               <span>
                                 {cit.title} {cit.chapter ? `(${cit.chapter})` : ""}
                               </span>
-                              <span className="font-mono text-[11px] text-indigo-600">
+                              <span className="font-mono text-[11px] text-primary">
                                 sim {cit.similarity.toFixed(2)}
                               </span>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{cit.excerpt}</p>
+                            <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{cit.excerpt}</p>
                           </div>
                         ))}
                       </div>
@@ -553,11 +553,11 @@ export function StudentDashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             {assignments.map((a) => (
-              <div key={a.id} className="space-y-2.5 rounded-xl border bg-slate-50/70 p-3.5 text-xs">
+              <div key={a.id} className="space-y-2.5 rounded-xl border bg-muted/40 p-3.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{a.title}</p>
-                    <p className="text-slate-500">
+                    <p className="text-sm font-semibold text-foreground">{a.title}</p>
+                    <p className="text-muted-foreground">
                       {a.subject_name} • Due {a.due_date} • {a.max_marks}M
                     </p>
                   </div>
@@ -565,9 +565,9 @@ export function StudentDashboard() {
                     {a.my_submission_status ?? "Pending"}
                   </Badge>
                 </div>
-                <p className="text-slate-600">{a.instructions}</p>
+                <p className="text-muted-foreground">{a.instructions}</p>
                 {a.my_submission_text ? (
-                  <p className="rounded-lg border bg-white p-2.5 text-slate-700">
+                  <p className="rounded-lg border bg-card p-2.5 text-foreground/90">
                     <strong>Submitted:</strong> {a.my_submission_text}
                   </p>
                 ) : (
@@ -578,7 +578,7 @@ export function StudentDashboard() {
                         setSubmissionDrafts((prev) => ({ ...prev, [a.id]: e.target.value }))
                       }
                       placeholder="Enter your answer or notes..."
-                      className="bg-white"
+                      className="bg-card"
                     />
                     <Button
                       size="sm"
