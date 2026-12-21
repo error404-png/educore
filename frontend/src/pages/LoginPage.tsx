@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { GraduationCap, Lock, Mail, Moon, Sparkles, Sun } from "lucide-react";
+import { ArrowLeft, GraduationCap, Lock, Mail, Moon, Sparkles, Sun } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
@@ -56,6 +56,15 @@ export function LoginPage() {
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-foreground">
+      <button
+        type="button"
+        onClick={() => navigate("/")}
+        className="fixed left-4 top-[calc(1rem+env(safe-area-inset-top))] flex h-10 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium text-muted-foreground shadow-sm transition hover:bg-muted hover:text-foreground active:scale-95"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        <span>Kendra Labs</span>
+      </button>
+
       <button
         type="button"
         onClick={toggleTheme}

@@ -142,17 +142,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const renderSidebarContent = (isMobileDrawer = false) => (
     <div className="flex h-full flex-col">
       <div className="mb-5 flex items-center justify-between px-1">
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            setDrawerOpen(false);
+            navigate("/");
+          }}
+          className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-80"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
             <GraduationCap className="h-5 w-5" />
           </div>
           <div>
             <p className="text-base font-bold tracking-tight text-foreground">EduCore</p>
             <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              ERP + AI LMS
+              by Kendra Labs
             </p>
           </div>
-        </div>
+        </button>
         {isMobileDrawer && (
           <button
             type="button"
