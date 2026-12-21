@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  Bell,
   BookOpen,
   Building2,
   CalendarCheck,
   CalendarDays,
+  CheckCheck,
   ClipboardEdit,
   ClipboardList,
   CreditCard,
@@ -14,6 +16,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Sun,
@@ -24,12 +27,14 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { DevQuickSwitchBar } from "@/components/DevQuickSwitchBar";
 import { PersonalRagChatbot } from "@/components/PersonalRagChatbot";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { apiRequest } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { UserRole } from "@/types/educore";
+import type { NotificationItem, UserRole } from "@/types/educore";
 
 interface NavItem {
   label: string;
@@ -47,6 +52,7 @@ const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Monthly Payroll", shortLabel: "Payroll", tab: "payroll", icon: CreditCard, bottomNav: true },
     { label: "Timetable (OR-Tools)", shortLabel: "Timetable", tab: "timetable", icon: CalendarDays, bottomNav: true },
     { label: "Classes & Directory", shortLabel: "Directory", tab: "directory", icon: Building2, bottomNav: true },
+    { label: "Trust, Audit & Cloud", shortLabel: "Trust", tab: "trust", icon: ShieldAlert },
   ],
   teacher: [
     { label: "Overview & Leaves", shortLabel: "Home", tab: "overview", icon: LayoutDashboard, bottomNav: true },
@@ -78,8 +84,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user) return;
+    try {
+      const list = await apiRequest<NotificationItem[]>("/schools/notifications");
+      setNotifications(list);
+    } catch {
+      // ignore background poll failures
+    }
+  }, [user?.user_id]);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
 
   if (!user) return null;
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const handleMarkNotifRead = async (id: string) => {
+    try {
+      await apiRequest(`/schools/notifications/${id}/read`, { method: "PATCH" });
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await apiRequest("/schools/notifications/read-all", { method: "PATCH" });
+      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    } catch {
+      // ignore
+    }
+  };
 
   const navItems = NAV_BY_ROLE[user.role];
   const currentTab = searchParams.get("tab") || "overview";
@@ -251,7 +293,73 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="relative flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label="Notifications"
+                title="Real-time alerts"
+                onClick={() => {
+                  const next = !notifOpen;
+                  setNotifOpen(next);
+                  if (next) void loadNotifications();
+                }}
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 top-11 z-50 w-[min(90vw,340px)] overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xl">
+                  <div className="flex items-center justify-between border-b px-3.5 py-2.5">
+                    <span className="text-xs font-semibold">Alerts &amp; Updates ({unreadCount} unread)</span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkAllRead()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-72 divide-y overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="p-4 text-center text-xs text-muted-foreground">No alerts yet.</p>
+                    ) : (
+                      notifications.slice(0, 10).map((n) => (
+                        <div
+                          key={n.id}
+                          className={cn(
+                            "p-3 text-xs transition-colors",
+                            !n.is_read ? "bg-primary/5" : "opacity-75",
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-semibold text-foreground">{n.title}</p>
+                            {!n.is_read && (
+                              <button
+                                type="button"
+                                onClick={() => void handleMarkNotifRead(n.id)}
+                                className="shrink-0 text-[10px] font-medium text-primary hover:underline"
+                              >
+                                Read
+                              </button>
+                            )}
+                          </div>
+                          <p className="mt-1 text-muted-foreground">{n.message}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+
               <button
                 type="button"
                 aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
@@ -268,6 +376,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </header>
 
           <main className="flex-1 p-3 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-8 md:pb-24">
+            <PwaInstallBanner />
             {children}
           </main>
         </div>

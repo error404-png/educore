@@ -36,6 +36,7 @@ import type {
   NotificationItem,
   ParentDashboardResponse,
   ParentTrajectoryAnalysis,
+  SubjectMasteryItem,
   TimetableSlotItem,
 } from "@/types/educore";
 
@@ -66,6 +67,7 @@ export function ParentDashboard() {
   );
 
   const [analysisByStudent, setAnalysisByStudent] = useState<Record<string, ParentTrajectoryAnalysis>>({});
+  const [masteryByStudent, setMasteryByStudent] = useState<Record<string, SubjectMasteryItem[]>>({});
   const [analyzing, setAnalyzing] = useState(false);
 
   const [timetableSlots, setTimetableSlots] = useState<TimetableSlotItem[]>([]);
@@ -94,7 +96,17 @@ export function ParentDashboard() {
       setContacts(msgContacts);
       setMessages(msgList);
       if (dash.children.length > 0) {
-        setSelectedStudentId((prev) => prev || dash.children[0].student_id);
+        const firstId = dash.children[0].student_id;
+        setSelectedStudentId((prev) => prev || firstId);
+        const masteryEntries = await Promise.all(
+          dash.children.map(async (c) => {
+            const rows = await apiRequest<SubjectMasteryItem[]>(
+              `/ai/parent/mastery?student_id=${encodeURIComponent(c.student_id)}`,
+            ).catch(() => []);
+            return [c.student_id, rows] as const;
+          }),
+        );
+        setMasteryByStudent(Object.fromEntries(masteryEntries));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load parent dashboard");
@@ -534,6 +546,19 @@ export function ParentDashboard() {
               <div className="rounded-lg border border-dashed border-primary/25 bg-muted/30 p-4 text-center text-xs text-muted-foreground">
                 Click <strong>Analyze</strong> to generate subject deltas, strengths, and a personalized study plan
                 for {activeChild.full_name}.
+              </div>
+            )}
+
+            {(masteryByStudent[activeChild.student_id] ?? []).length > 0 && (
+              <div className="mt-4 border-t pt-3 text-xs">
+                <p className="mb-2 font-semibold text-foreground">AI Practice Quiz Mastery</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(masteryByStudent[activeChild.student_id] ?? []).map((m) => (
+                    <span key={m.subject_id} className="rounded-md border bg-muted/40 px-2 py-1 text-[11px]">
+                      <strong>{m.subject_code}</strong>: {m.average_pct}% ({m.attempts_count} quiz)
+                    </span>
+                  ))}
+                </div>
               </div>
             )}
           </CardContent>

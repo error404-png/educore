@@ -497,6 +497,88 @@ def _build_seed_store() -> dict[str, list[dict[str, Any]]]:
         "assignment_submissions": assignment_submissions,
         "parent_teacher_messages": parent_teacher_messages,
         "notifications": notifications,
+        "audit_logs": [
+            {
+                "id": "aud-seed-1",
+                "school_id": SCHOOL_ID,
+                "actor_user_id": ADMIN_ID,
+                "actor_name": "Rajeshwar Iyer",
+                "actor_role": "admin",
+                "action": "PAYROLL_PROCESSED",
+                "entity_type": "payroll",
+                "entity_id": "VBPS-PAY-SEED",
+                "details": "Processed monthly payroll for active faculty with PF, TDS, and LOP rules.",
+                "created_at": (now - timedelta(days=2)).isoformat(),
+            },
+            {
+                "id": "aud-seed-2",
+                "school_id": SCHOOL_ID,
+                "actor_user_id": TEACHER_1_ID,
+                "actor_name": "Ananya Deshmukh",
+                "actor_role": "teacher",
+                "action": "NOTE_INDEXED",
+                "entity_type": "academics",
+                "entity_id": "sn1",
+                "details": "Indexed Quadratic Equations Formula Sheet into scoped pgvector RAG.",
+                "created_at": (now - timedelta(days=1)).isoformat(),
+            },
+        ],
+        "quiz_attempts": [
+            {
+                "id": "qa-seed-1",
+                "school_id": SCHOOL_ID,
+                "student_id": STUDENT_1_ID,
+                "class_id": CLASS_10A_ID,
+                "subject_id": SUB_10_MATH,
+                "topic": "Quadratic Equations & Discriminant",
+                "score": 4,
+                "total_questions": 5,
+                "percentage": 80.0,
+                "created_at": (now - timedelta(days=1)).isoformat(),
+            },
+            {
+                "id": "qa-seed-2",
+                "school_id": SCHOOL_ID,
+                "student_id": STUDENT_1_ID,
+                "class_id": CLASS_10A_ID,
+                "subject_id": SUB_10_PHY,
+                "topic": "Reflection & Refraction Optics",
+                "score": 5,
+                "total_questions": 5,
+                "percentage": 100.0,
+                "created_at": (now - timedelta(hours=10)).isoformat(),
+            },
+        ],
+        "trust_campuses": [
+            {
+                "id": "tc-seed-2",
+                "school_id": SCHOOL_ID,
+                "branch_name": "Vidya Bharati Public School — Whitefield",
+                "branch_code": "VBPS-BLR-02",
+                "city": "Bengaluru",
+                "board": "CBSE",
+                "student_count": 640,
+                "teacher_count": 42,
+                "attendance_rate_pct": 94.2,
+                "fee_collection_pct": 91.5,
+                "avg_exam_pct": 84.6,
+                "is_primary": False,
+            },
+            {
+                "id": "tc-seed-3",
+                "school_id": SCHOOL_ID,
+                "branch_name": "Vidya Bharati International — Pune",
+                "branch_code": "VBPS-PUN-01",
+                "city": "Pune",
+                "board": "CBSE",
+                "student_count": 510,
+                "teacher_count": 35,
+                "attendance_rate_pct": 91.8,
+                "fee_collection_pct": 87.0,
+                "avg_exam_pct": 81.4,
+                "is_primary": False,
+            },
+        ],
     }
 
 
@@ -550,7 +632,7 @@ def fetch_table_rows(
     return result
 
 
-IMMUTABLE_LEDGER_TABLES = frozenset({"fee_transactions", "payroll_records"})
+IMMUTABLE_LEDGER_TABLES = frozenset({"fee_transactions", "payroll_records", "audit_logs"})
 _SEED_LOCK = Lock()
 
 

@@ -4,12 +4,16 @@ import {
   BookOpen,
   CalendarCheck,
   CalendarDays,
+  CheckCircle2,
   ClipboardList,
   Download,
   FileText,
+  HelpCircle,
   Lock,
   Send,
   Sparkles,
+  Trophy,
+  XCircle,
 } from "lucide-react";
 
 import { TimetableGrid } from "@/components/TimetableGrid";
@@ -21,8 +25,11 @@ import { apiRequest, downloadPdf } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type {
   AssignmentItem,
+  QuizGenerateResponse,
+  QuizSubmitResponse,
   ScopedTutorResponse,
   StudentDashboardResponse,
+  SubjectMasteryItem,
   TimetableSlotItem,
 } from "@/types/educore";
 
@@ -70,6 +77,15 @@ export function StudentDashboard() {
   const [chatHistory, setChatHistory] = useState<TutorChatTurn[]>([]);
   const [tutorError, setTutorError] = useState<string | null>(null);
 
+  const [tutorMode, setTutorMode] = useState<"ask" | "quiz">("ask");
+  const [quizTopic, setQuizTopic] = useState("");
+  const [generatingQuiz, setGeneratingQuiz] = useState(false);
+  const [activeQuiz, setActiveQuiz] = useState<QuizGenerateResponse | null>(null);
+  const [quizSelections, setQuizSelections] = useState<Record<string, number>>({});
+  const [submittingQuiz, setSubmittingQuiz] = useState(false);
+  const [quizResult, setQuizResult] = useState<QuizSubmitResponse | null>(null);
+  const [mastery, setMastery] = useState<SubjectMasteryItem[]>([]);
+
   const [timetableSlots, setTimetableSlots] = useState<TimetableSlotItem[]>([]);
   const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [submissionDrafts, setSubmissionDrafts] = useState<Record<string, string>>({});
@@ -79,14 +95,16 @@ export function StudentDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const [res, tt, asgs] = await Promise.all([
+      const [res, tt, asgs, masteryRows] = await Promise.all([
         apiRequest<StudentDashboardResponse>("/academics/student-dashboard"),
         apiRequest<TimetableSlotItem[]>("/schools/timetable"),
         apiRequest<AssignmentItem[]>("/academics/assignments"),
+        apiRequest<SubjectMasteryItem[]>("/ai/tutor/mastery").catch(() => []),
       ]);
       setData(res);
       setTimetableSlots(tt);
       setAssignments(asgs);
+      setMastery(masteryRows);
       if (res.subjects.length > 0) {
         setSelectedSubjectId((prev) => prev || String(res.subjects[0].id));
       }
@@ -145,6 +163,58 @@ export function StudentDashboard() {
   const handleAskTutor = async (e: React.FormEvent) => {
     e.preventDefault();
     await submitTutorQuestion(question);
+  };
+
+  const handleGenerateQuiz = async () => {
+    if (!selectedSubjectId || generatingQuiz) return;
+    setGeneratingQuiz(true);
+    setTutorError(null);
+    setQuizResult(null);
+    setQuizSelections({});
+    try {
+      const quiz = await apiRequest<QuizGenerateResponse>("/ai/tutor/quiz", {
+        method: "POST",
+        body: JSON.stringify({
+          subject_id: selectedSubjectId,
+          topic: quizTopic.trim() || null,
+          num_questions: 5,
+        }),
+      });
+      setActiveQuiz(quiz);
+    } catch (err) {
+      setTutorError(err instanceof Error ? err.message : "Failed to generate practice quiz");
+    } finally {
+      setGeneratingQuiz(false);
+    }
+  };
+
+  const handleSubmitQuiz = async () => {
+    if (!activeQuiz || submittingQuiz) return;
+    setSubmittingQuiz(true);
+    setTutorError(null);
+    try {
+      const res = await apiRequest<QuizSubmitResponse>("/ai/tutor/quiz/submit", {
+        method: "POST",
+        body: JSON.stringify({
+          subject_id: activeQuiz.subject_id,
+          topic: activeQuiz.topic,
+          answers: activeQuiz.questions.map((q) => ({
+            question_id: q.id,
+            selected_index: quizSelections[q.id] ?? 0,
+            correct_index: q.correct_index,
+            explanation: q.explanation,
+            topic: q.topic,
+          })),
+        }),
+      });
+      setQuizResult(res);
+      const refreshedMastery = await apiRequest<SubjectMasteryItem[]>("/ai/tutor/mastery").catch(() => mastery);
+      setMastery(refreshedMastery);
+    } catch (err) {
+      setTutorError(err instanceof Error ? err.message : "Failed to submit quiz");
+    } finally {
+      setSubmittingQuiz(false);
+    }
   };
 
   if (loading) {
@@ -416,14 +486,34 @@ export function StudentDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-primary" />
-                Scoped AI Doubt-Solver
+                Scoped AI Tutor &amp; Practice Quiz
               </CardTitle>
-              <Badge variant="outline" className="bg-card text-[11px]">
-                Gemini 2.5 Flash • RAG
-              </Badge>
+              <div className="flex items-center gap-1 rounded-lg border bg-muted/50 p-1">
+                <button
+                  type="button"
+                  onClick={() => setTutorMode("ask")}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-xs font-semibold transition-colors",
+                    tutorMode === "ask" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                  )}
+                >
+                  Ask Doubt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTutorMode("quiz")}
+                  className={cn(
+                    "flex items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold transition-colors",
+                    tutorMode === "quiz" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+                  )}
+                >
+                  <HelpCircle className="h-3.5 w-3.5" />
+                  Practice Quiz
+                </button>
+              </div>
             </div>
             <CardDescription className="text-xs">
-              Vector search &amp; answers strictly scoped to your class &amp; subject (
+              Vector search &amp; MCQs strictly scoped to your class &amp; subject (
               <span className="font-mono">school_id + class_id + subject_id</span>).
             </CardDescription>
           </CardHeader>
@@ -436,61 +526,211 @@ export function StudentDashboard() {
               </span>
             </div>
 
-            {/* 1-Tap Mobile Starter Chips */}
-            <div className="no-scrollbar touch-scroll flex items-center gap-2 overflow-x-auto pb-1">
-              {STARTER_DOUBTS.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  disabled={asking}
-                  onClick={() => void submitTutorQuestion(chip)}
-                  className="shrink-0 rounded-full border border-primary/25 bg-card px-3 py-1.5 text-xs font-medium text-primary shadow-sm transition-all hover:bg-primary/10 active:scale-95 disabled:opacity-50"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={(e) => void handleAskTutor(e)} className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-foreground/90" htmlFor="subject-select">
-                    Subject Scope
-                  </label>
-                  <select
-                    id="subject-select"
-                    value={selectedSubjectId}
-                    onChange={(e) => setSelectedSubjectId(e.target.value)}
-                    className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring md:h-9 md:text-sm"
-                  >
-                    {data.subjects.map((s) => (
-                      <option key={String(s.id)} value={String(s.id)}>
-                        {s.name} ({s.code})
-                      </option>
-                    ))}
-                  </select>
+            {tutorMode === "ask" ? (
+              <>
+                {/* 1-Tap Mobile Starter Chips */}
+                <div className="no-scrollbar touch-scroll flex items-center gap-2 overflow-x-auto pb-1">
+                  {STARTER_DOUBTS.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      disabled={asking}
+                      onClick={() => void submitTutorQuestion(chip)}
+                      className="shrink-0 rounded-full border border-primary/25 bg-card px-3 py-1.5 text-xs font-medium text-primary shadow-sm transition-all hover:bg-primary/10 active:scale-95 disabled:opacity-50"
+                    >
+                      {chip}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-medium text-foreground/90" htmlFor="doubt-input">
-                    Ask a syllabus question
-                  </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      id="doubt-input"
-                      value={question}
-                      onChange={(e) => setQuestion(e.target.value)}
-                      placeholder="e.g., How does discriminant D determine roots?"
-                      className="bg-card"
-                    />
-                    <Button type="submit" className="w-full sm:w-auto" disabled={asking || !question.trim()}>
-                      <Send className="h-4 w-4" />
-                      {asking ? "Thinking..." : "Ask"}
-                    </Button>
+                <form onSubmit={(e) => void handleAskTutor(e)} className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-foreground/90" htmlFor="subject-select">
+                        Subject Scope
+                      </label>
+                      <select
+                        id="subject-select"
+                        value={selectedSubjectId}
+                        onChange={(e) => setSelectedSubjectId(e.target.value)}
+                        className="h-10 w-full rounded-md border border-input bg-background text-foreground px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring md:h-9 md:text-sm"
+                      >
+                        {data.subjects.map((s) => (
+                          <option key={String(s.id)} value={String(s.id)}>
+                            {s.name} ({s.code})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-xs font-medium text-foreground/90" htmlFor="doubt-input">
+                        Ask a syllabus question
+                      </label>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <Input
+                          id="doubt-input"
+                          value={question}
+                          onChange={(e) => setQuestion(e.target.value)}
+                          placeholder="e.g., How does discriminant D determine roots?"
+                          className="bg-card"
+                        />
+                        <Button type="submit" className="w-full sm:w-auto" disabled={asking || !question.trim()}>
+                          <Send className="h-4 w-4" />
+                          {asking ? "Thinking..." : "Ask"}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <div className="space-y-4">
+                {mastery.length > 0 && (
+                  <div className="space-y-1.5">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Trophy className="h-3.5 w-3.5 text-primary" />
+                      My Topic Mastery
+                    </p>
+                    <div className="no-scrollbar touch-scroll flex gap-2 overflow-x-auto pb-1">
+                      {mastery.map((m) => (
+                        <div key={m.subject_id} className="shrink-0 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-foreground">{m.subject_code}</span>
+                            <Badge variant={m.average_pct >= 80 ? "success" : "warning"}>{m.average_pct}%</Badge>
+                          </div>
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            {m.attempts_count} quiz(zes) • {m.latest_topic}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Subject</label>
+                    <select
+                      value={selectedSubjectId}
+                      onChange={(e) => setSelectedSubjectId(e.target.value)}
+                      className="h-10 w-full rounded-md border border-input bg-background px-3 text-base text-foreground md:h-9 md:text-sm"
+                    >
+                      {data.subjects.map((s) => (
+                        <option key={String(s.id)} value={String(s.id)}>
+                          {s.name} ({s.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-xs font-medium text-foreground/90">Focus Topic (Optional)</label>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        value={quizTopic}
+                        onChange={(e) => setQuizTopic(e.target.value)}
+                        placeholder="e.g., Discriminant, Optics, SQL Joins"
+                      />
+                      <Button
+                        type="button"
+                        className="w-full sm:w-auto shrink-0"
+                        disabled={generatingQuiz || !selectedSubjectId}
+                        onClick={() => void handleGenerateQuiz()}
+                      >
+                        <Sparkles className="h-4 w-4" />
+                        {generatingQuiz ? "Generating..." : "Generate 5-Q Quiz"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
+
+                {activeQuiz && (
+                  <div className="space-y-3 border-t pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {activeQuiz.subject_name}: {activeQuiz.topic}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {activeQuiz.questions.length} syllabus-grounded questions
+                        </p>
+                      </div>
+                      {quizResult && (
+                        <Badge variant={quizResult.percentage >= 80 ? "success" : "warning"}>
+                          Score: {quizResult.score}/{quizResult.total_questions} ({quizResult.percentage}%)
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      {activeQuiz.questions.map((q, qIdx) => {
+                        const chosen = quizSelections[q.id];
+                        const resItem = quizResult?.results.find((r) => r.question_id === q.id);
+                        return (
+                          <div key={q.id} className="space-y-2 rounded-xl border bg-muted/30 p-3.5 text-xs">
+                            <p className="font-semibold text-foreground">
+                              Q{qIdx + 1}. {q.question}
+                            </p>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {q.options.map((opt, optIdx) => {
+                                const isChosen = chosen === optIdx;
+                                const isCorrectOpt = resItem && optIdx === q.correct_index;
+                                const isWrongChosen = resItem && isChosen && !resItem.is_correct;
+                                return (
+                                  <button
+                                    key={optIdx}
+                                    type="button"
+                                    disabled={Boolean(quizResult)}
+                                    onClick={() =>
+                                      setQuizSelections((prev) => ({ ...prev, [q.id]: optIdx }))
+                                    }
+                                    className={cn(
+                                      "flex min-h-[40px] items-center justify-between rounded-lg border px-3 py-2 text-left transition-all active:scale-[0.99]",
+                                      isCorrectOpt
+                                        ? "border-emerald-500 bg-emerald-500/15 font-semibold text-emerald-700 dark:text-emerald-300"
+                                        : isWrongChosen
+                                          ? "border-destructive bg-destructive/15 text-destructive"
+                                          : isChosen
+                                            ? "border-primary bg-primary/15 font-semibold text-primary"
+                                            : "border-border bg-card text-foreground hover:bg-muted",
+                                    )}
+                                  >
+                                    <span>{opt}</span>
+                                    {isCorrectOpt && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
+                                    {isWrongChosen && <XCircle className="h-3.5 w-3.5 shrink-0" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {resItem && (
+                              <p className="rounded-md bg-card px-2.5 py-2 text-[11px] text-muted-foreground">
+                                <strong className="text-foreground">Explanation:</strong> {q.explanation}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {!quizResult && (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          className="w-full sm:w-auto"
+                          disabled={
+                            submittingQuiz ||
+                            Object.keys(quizSelections).length < activeQuiz.questions.length
+                          }
+                          onClick={() => void handleSubmitQuiz()}
+                        >
+                          {submittingQuiz ? "Grading Quiz..." : "Submit Quiz Answers"}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            </form>
+            )}
 
             {tutorError && (
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
@@ -567,9 +807,17 @@ export function StudentDashboard() {
                 </div>
                 <p className="text-muted-foreground">{a.instructions}</p>
                 {a.my_submission_text ? (
-                  <p className="rounded-lg border bg-card p-2.5 text-foreground/90">
-                    <strong>Submitted:</strong> {a.my_submission_text}
-                  </p>
+                  <div className="space-y-1.5 rounded-lg border bg-card p-2.5 text-foreground/90">
+                    <p>
+                      <strong>Submitted:</strong> {a.my_submission_text}
+                    </p>
+                    {a.my_marks_awarded !== null && a.my_marks_awarded !== undefined && (
+                      <p className="rounded bg-emerald-500/10 px-2 py-1 text-emerald-700 dark:text-emerald-300">
+                        <strong>Graded: {a.my_marks_awarded}/{a.max_marks}</strong>
+                        {a.my_teacher_feedback ? ` — ${a.my_teacher_feedback}` : ""}
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Input

@@ -370,7 +370,64 @@ class AssignmentItem(BaseModel):
     max_marks: float
     my_submission_status: str | None = None
     my_submission_text: str | None = None
+    my_marks_awarded: float | None = None
+    my_teacher_feedback: str | None = None
     submissions_count: int = 0
+
+
+class AssignmentSubmissionItem(BaseModel):
+    id: str
+    assignment_id: str
+    student_id: str
+    student_name: str
+    roll_number: int
+    submission_text: str
+    submitted_at: datetime | str
+    status: str
+    marks_awarded: float | None = None
+    teacher_feedback: str | None = None
+
+
+class AssignmentGradeRequest(BaseModel):
+    marks_awarded: float = Field(..., ge=0, le=200)
+    teacher_feedback: str = Field(..., min_length=2, max_length=1500)
+
+
+class AuditLogItem(BaseModel):
+    id: str
+    actor_user_id: str
+    actor_name: str
+    actor_role: str
+    action: str
+    entity_type: str
+    entity_id: str | None = None
+    details: str
+    created_at: datetime | str
+
+
+class TrustCampusItem(BaseModel):
+    id: str
+    branch_name: str
+    branch_code: str
+    city: str
+    board: str
+    student_count: int
+    teacher_count: int
+    attendance_rate_pct: float
+    fee_collection_pct: float
+    avg_exam_pct: float
+    is_primary: bool = False
+
+
+class SystemReadinessResponse(BaseModel):
+    environment: str
+    supabase_configured: bool
+    data_source: str
+    gemini_configured: bool
+    public_demo_switch_enabled: bool
+    cors_origins_count: int
+    rls_migrations_ready: int
+    checklist: list[dict[str, str | bool]]
 
 
 class MessageCreateRequest(BaseModel):

@@ -14,6 +14,7 @@ from app.schemas.common import (
     PayrollRunRequest,
     UserContext,
 )
+from app.services.audit_service import notify_user, record_audit_event
 from app.services.pdf_service import generate_payslip_pdf
 
 router = APIRouter(prefix="/payroll", tags=["Payroll"])
@@ -154,10 +155,26 @@ async def review_leave_request(
     )
     assert updated is not None
     teachers = fetch_table_rows("profiles", filters={"school_id": school_id, "id": str(updated["teacher_id"])})
+    t_name = teachers[0]["full_name"] if teachers else "Teacher"
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action=f"LEAVE_{payload.status.upper()}",
+        entity_type="payroll",
+        entity_id=leave_id,
+        details=f"{payload.status.title()} {updated['leave_type']} leave ({updated['total_days']}d) for {t_name}.",
+    )
+    notify_user(
+        school_id=school_id,
+        user_id=str(updated["teacher_id"]),
+        category="payroll",
+        title=f"Leave Request {payload.status.title()}",
+        message=f"Your {updated['leave_type']} leave ({updated['start_date']} to {updated['end_date']}) was {payload.status}.",
+    )
     return LeaveRequestItem(
         id=str(updated["id"]),
         teacher_id=str(updated["teacher_id"]),
-        teacher_name=teachers[0]["full_name"] if teachers else None,
+        teacher_name=t_name if teachers else None,
         leave_type=updated["leave_type"],
         start_date=updated["start_date"],
         end_date=updated["end_date"],
@@ -285,6 +302,23 @@ async def run_monthly_payroll(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Payroll for {payload.pay_month:02d}/{payload.pay_year} has already been processed for all active teachers.",
         )
+
+    for item in created_items:
+        notify_user(
+            school_id=school_id,
+            user_id=item.teacher_id,
+            category="payroll",
+            title=f"Payslip Credited ({payload.pay_month:02d}/{payload.pay_year})",
+            message=f"Net salary INR {item.net_pay_inr:.2f} processed ({item.payslip_number}).",
+        )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="PAYROLL_PROCESSED",
+        entity_type="payroll",
+        entity_id=f"{payload.pay_year}-{payload.pay_month:02d}",
+        details=f"Processed monthly payroll ({payload.pay_month:02d}/{payload.pay_year}) for {len(created_items)} teacher(s).",
+    )
 
     return created_items
 

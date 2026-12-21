@@ -1,18 +1,22 @@
+from datetime import datetime, timezone
 from typing import Any, Literal
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.security import get_current_user, require_role
 from app.db.queries import build_student_marks, compute_attendance_summary, get_school_info
-from app.db.supabase_client import fetch_table_rows
+from app.db.supabase_client import fetch_table_rows, insert_table_row
 from app.schemas.common import UserContext
 from app.services.ai_service import (
     analyze_student_trajectory,
     answer_scoped_doubt,
     generate_question_paper,
+    generate_scoped_quiz,
 )
+from app.services.audit_service import record_audit_event
 from app.services.pdf_service import generate_question_paper_pdf
 from app.services.personal_rag_service import SUGGESTED_PROMPTS_BY_ROLE, chat_with_personal_rag
 from app.services.rag_service import retrieve_scoped_chunks
@@ -307,3 +311,184 @@ async def chat_personal_assistant(
         message=payload.message,
         history=[{"role": h.role, "content": h.content} for h in payload.history],
     )
+
+
+class QuizGenerateRequest(BaseModel):
+    subject_id: str
+    topic: str | None = Field(default=None, max_length=150)
+    num_questions: int = Field(default=5, ge=3, le=5)
+
+
+class QuizAnswerItem(BaseModel):
+    question_id: str
+    selected_index: int = Field(..., ge=0, le=3)
+    correct_index: int = Field(..., ge=0, le=3)
+    explanation: str = ""
+    topic: str = ""
+
+
+class QuizSubmitRequest(BaseModel):
+    subject_id: str
+    topic: str = Field(..., min_length=2, max_length=150)
+    answers: list[QuizAnswerItem] = Field(..., min_length=1)
+
+
+@router.post("/tutor/quiz")
+async def generate_student_practice_quiz(
+    payload: QuizGenerateRequest,
+    current_user: UserContext = Depends(require_role("student")),
+) -> dict[str, Any]:
+    """Generate a scoped MCQ practice quiz strictly from the student's class & subject notes."""
+    school_id = current_user.school_id
+    enrollments = fetch_table_rows(
+        "student_enrollments",
+        filters={"school_id": school_id, "student_id": current_user.user_id, "status": "active"},
+    )
+    if not enrollments:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student enrollment not found.")
+    class_id = str(enrollments[0]["class_id"])
+    classes = fetch_table_rows("classes", filters={"school_id": school_id, "id": class_id})
+    class_name = classes[0]["name"] if classes else "Class"
+
+    subjects = fetch_table_rows(
+        "subjects",
+        filters={"school_id": school_id, "class_id": class_id, "id": payload.subject_id},
+    )
+    if not subjects:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Subject is outside your enrolled class.")
+    subject_name = subjects[0]["name"]
+
+    chunks = retrieve_scoped_chunks(
+        school_id=school_id,
+        class_id=class_id,
+        subject_id=payload.subject_id,
+        query=payload.topic or subject_name,
+        top_k=5,
+    )
+    mode, questions = generate_scoped_quiz(
+        subject_name=subject_name,
+        class_name=class_name,
+        topic=payload.topic,
+        num_questions=payload.num_questions,
+        retrieved_chunks=chunks,
+    )
+    return {
+        "mode": mode,
+        "class_name": class_name,
+        "subject_id": payload.subject_id,
+        "subject_name": subject_name,
+        "topic": payload.topic or (questions[0]["topic"] if questions else subject_name),
+        "questions": questions,
+    }
+
+
+@router.post("/tutor/quiz/submit")
+async def submit_student_practice_quiz(
+    payload: QuizSubmitRequest,
+    current_user: UserContext = Depends(require_role("student")),
+) -> dict[str, Any]:
+    """Score a practice quiz attempt and persist subject/topic mastery progress."""
+    school_id = current_user.school_id
+    enrollments = fetch_table_rows(
+        "student_enrollments",
+        filters={"school_id": school_id, "student_id": current_user.user_id, "status": "active"},
+    )
+    if not enrollments:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student enrollment not found.")
+    class_id = str(enrollments[0]["class_id"])
+
+    total = len(payload.answers)
+    score = sum(1 for a in payload.answers if a.selected_index == a.correct_index)
+    pct = round((score / total) * 100.0, 1)
+
+    insert_table_row(
+        "quiz_attempts",
+        {
+            "id": str(uuid4()),
+            "school_id": school_id,
+            "student_id": current_user.user_id,
+            "class_id": class_id,
+            "subject_id": payload.subject_id,
+            "topic": payload.topic.strip(),
+            "score": score,
+            "total_questions": total,
+            "percentage": pct,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="QUIZ_COMPLETED",
+        entity_type="academics",
+        entity_id=payload.subject_id,
+        details=f"Completed AI practice quiz '{payload.topic}' ({score}/{total}, {pct}%).",
+    )
+
+    return {
+        "score": score,
+        "total_questions": total,
+        "percentage": pct,
+        "results": [
+            {
+                "question_id": a.question_id,
+                "is_correct": a.selected_index == a.correct_index,
+                "selected_index": a.selected_index,
+                "correct_index": a.correct_index,
+                "explanation": a.explanation,
+            }
+            for a in payload.answers
+        ],
+    }
+
+
+def _build_mastery_rows(school_id: str, student_id: str) -> list[dict[str, Any]]:
+    attempts = fetch_table_rows(
+        "quiz_attempts",
+        filters={"school_id": school_id, "student_id": student_id},
+    )
+    subjects = {str(s["id"]): s for s in fetch_table_rows("subjects", filters={"school_id": school_id})}
+    by_sub: dict[str, list[dict[str, Any]]] = {}
+    for a in attempts:
+        by_sub.setdefault(str(a["subject_id"]), []).append(a)
+
+    summary: list[dict[str, Any]] = []
+    for sub_id, rows in by_sub.items():
+        sub = subjects.get(sub_id, {})
+        avg_pct = round(sum(float(r["percentage"]) for r in rows) / len(rows), 1)
+        latest = sorted(rows, key=lambda r: str(r["created_at"]), reverse=True)[0]
+        summary.append(
+            {
+                "subject_id": sub_id,
+                "subject_name": sub.get("name", "Subject"),
+                "subject_code": sub.get("code", "SUB"),
+                "attempts_count": len(rows),
+                "average_pct": avg_pct,
+                "latest_topic": latest["topic"],
+                "latest_pct": float(latest["percentage"]),
+            }
+        )
+    return sorted(summary, key=lambda x: x["average_pct"], reverse=True)
+
+
+@router.get("/tutor/mastery")
+async def get_student_quiz_mastery(
+    current_user: UserContext = Depends(require_role("student")),
+) -> list[dict[str, Any]]:
+    """Return subject-wise AI practice quiz mastery for the logged-in student."""
+    return _build_mastery_rows(current_user.school_id, current_user.user_id)
+
+
+@router.get("/parent/mastery")
+async def get_child_quiz_mastery(
+    student_id: str = Query(...),
+    current_user: UserContext = Depends(require_role("parent")),
+) -> list[dict[str, Any]]:
+    """Return subject-wise AI practice quiz mastery for a parent's linked child."""
+    links = fetch_table_rows(
+        "parent_student_links",
+        filters={"school_id": current_user.school_id, "parent_id": current_user.user_id, "student_id": student_id},
+    )
+    if not links:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Student is not linked to your parent profile.")
+    return _build_mastery_rows(current_user.school_id, student_id)

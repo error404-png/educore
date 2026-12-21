@@ -12,6 +12,8 @@ import {
   PlusCircle,
   Receipt,
   Search,
+  ServerCog,
+  ShieldAlert,
   UserCheck,
   Users,
   X,
@@ -27,29 +29,36 @@ import { apiRequest, downloadPdf } from "@/lib/api";
 import { cn, formatINR, formatMonthYear } from "@/lib/utils";
 import type {
   AdminDashboardResponse,
+  AuditLogItem,
   DirectoryUserRow,
   FeePaymentMode,
   FeeTxType,
   PayrollRecordItem,
   StudentFeeBalanceRow,
+  SystemReadinessResponse,
   TimetableGenerateResponse,
   TimetableSlotItem,
+  TrustCampusItem,
 } from "@/types/educore";
 
-type AdminTab = "overview" | "fees" | "payroll" | "timetable" | "directory";
+type AdminTab = "overview" | "fees" | "payroll" | "timetable" | "directory" | "trust";
 
 export function AdminDashboard() {
   const [data, setData] = useState<AdminDashboardResponse | null>(null);
   const [studentBalances, setStudentBalances] = useState<StudentFeeBalanceRow[]>([]);
   const [payrollRecords, setPayrollRecords] = useState<PayrollRecordItem[]>([]);
   const [directory, setDirectory] = useState<DirectoryUserRow[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [auditFilter, setAuditFilter] = useState<string>("all");
+  const [trustCampuses, setTrustCampuses] = useState<TrustCampusItem[]>([]);
+  const [readiness, setReadiness] = useState<SystemReadinessResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
   const activeTab: AdminTab =
-    rawTab === "fees" || rawTab === "payroll" || rawTab === "timetable" || rawTab === "directory"
+    rawTab === "fees" || rawTab === "payroll" || rawTab === "timetable" || rawTab === "directory" || rawTab === "trust"
       ? rawTab
       : "overview";
   const setActiveTab = (tab: AdminTab) => setSearchParams({ tab });
@@ -92,18 +101,24 @@ export function AdminDashboard() {
     setLoading(true);
     setError(null);
     try {
-      const [dash, balances, payroll, dir, tt] = await Promise.all([
+      const [dash, balances, payroll, dir, tt, logs, campuses, ready] = await Promise.all([
         apiRequest<AdminDashboardResponse>("/schools/admin-dashboard"),
         apiRequest<StudentFeeBalanceRow[]>("/fees/students"),
         apiRequest<PayrollRecordItem[]>("/payroll/records"),
         apiRequest<DirectoryUserRow[]>("/schools/directory"),
         apiRequest<TimetableSlotItem[]>("/schools/timetable"),
+        apiRequest<AuditLogItem[]>("/schools/audit-logs").catch(() => []),
+        apiRequest<TrustCampusItem[]>("/schools/trust-overview").catch(() => []),
+        apiRequest<SystemReadinessResponse>("/schools/system-readiness").catch(() => null),
       ]);
       setData(dash);
       setStudentBalances(balances);
       setPayrollRecords(payroll);
       setDirectory(dir);
       setTimetableSlots(tt);
+      setAuditLogs(logs);
+      setTrustCampuses(campuses);
+      setReadiness(ready);
       if (balances.length > 0) {
         setFeeStudentId((prev) => prev || balances[0].student_id);
       }
@@ -264,6 +279,32 @@ export function AdminDashboard() {
 
   return (
     <div className="space-y-4 md:space-y-6">
+      {/* Mobile Quick Pills (includes Trust & Audit outside 5-slot bottom bar) */}
+      <div className="no-scrollbar touch-scroll flex items-center gap-1.5 overflow-x-auto pb-1 md:hidden">
+        {[
+          { id: "overview" as AdminTab, label: "Overview" },
+          { id: "fees" as AdminTab, label: "Fees" },
+          { id: "payroll" as AdminTab, label: "Payroll" },
+          { id: "timetable" as AdminTab, label: "Timetable" },
+          { id: "directory" as AdminTab, label: "Directory" },
+          { id: "trust" as AdminTab, label: "Trust & Audit" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95",
+              activeTab === tab.id
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : "border-border bg-card text-muted-foreground",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Desktop Admin Section Tabs (Mobile uses iOS bottom tab bar) */}
       <div className="hidden flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-2 shadow-sm md:flex">
         <div className="flex flex-wrap gap-1.5">
@@ -273,6 +314,7 @@ export function AdminDashboard() {
             { id: "payroll" as AdminTab, label: "Monthly Payroll" },
             { id: "timetable" as AdminTab, label: "Timetable (OR-Tools)" },
             { id: "directory" as AdminTab, label: "Classes & Directory" },
+            { id: "trust" as AdminTab, label: "Trust, Audit & Cloud" },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -1143,6 +1185,154 @@ export function AdminDashboard() {
                   </>
                 );
               })()}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === "trust" && (
+        <div className="space-y-6">
+          {/* Production Cutover & Security Readiness */}
+          {readiness && (
+            <Card>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <ServerCog className="h-4 w-4 text-primary" />
+                      Production Cutover &amp; Security Readiness
+                    </CardTitle>
+                    <CardDescription>
+                      Live environment status ({readiness.environment}) • Data source:{" "}
+                      <span className="font-mono">{readiness.data_source}</span>
+                    </CardDescription>
+                  </div>
+                  <Badge variant={readiness.supabase_configured ? "success" : "warning"}>
+                    {readiness.supabase_configured ? "Live Supabase DB" : "Seed Fallback Mode"}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2">
+                {readiness.checklist.map((item) => (
+                  <div key={item.key} className="rounded-xl border bg-muted/40 p-3 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">{item.label}</span>
+                      <Badge variant={item.passed ? "success" : "warning"} className="shrink-0">
+                        {item.passed ? "Ready" : "Action Needed"}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-muted-foreground">{item.hint}</p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Multi-Campus Trust Analytics */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Building2 className="h-4 w-4 text-primary" />
+                Multi-Campus Trust Overview ({trustCampuses.length} Campuses)
+              </CardTitle>
+              <CardDescription>
+                Cross-branch attendance, fee collection, and CBSE exam proficiency comparison
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid gap-3 md:grid-cols-3">
+                {trustCampuses.map((c) => (
+                  <div
+                    key={c.id}
+                    className={cn(
+                      "space-y-2 rounded-xl border p-3.5 text-xs",
+                      c.is_primary ? "border-primary/30 bg-primary/5" : "bg-muted/40",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-foreground">{c.branch_name}</p>
+                        <p className="text-muted-foreground">
+                          {c.branch_code} • {c.city} ({c.board})
+                        </p>
+                      </div>
+                      {c.is_primary && <Badge>Primary</Badge>}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 border-t pt-2 text-center">
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">Attend</p>
+                        <p className="font-bold text-foreground">{c.attendance_rate_pct}%</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">Fee Coll.</p>
+                        <p className="font-bold text-emerald-600 dark:text-emerald-400">{c.fee_collection_pct}%</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-muted-foreground">Exam Avg</p>
+                        <p className="font-bold text-primary">{c.avg_exam_pct}%</p>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {c.student_count} students • {c.teacher_count} teachers
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Immutable Compliance Audit Trail */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <ShieldAlert className="h-4 w-4 text-primary" />
+                    Immutable Compliance Audit Trail ({auditLogs.length})
+                  </CardTitle>
+                  <CardDescription>
+                    Append-only governance log of financial, academic, and payroll mutations
+                  </CardDescription>
+                </div>
+                <div className="no-scrollbar touch-scroll flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {["all", "fees", "payroll", "academics", "timetable"].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setAuditFilter(cat)}
+                      className={cn(
+                        "shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors",
+                        auditFilter === cat
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-card text-muted-foreground hover:bg-muted",
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {auditLogs
+                .filter((log) => auditFilter === "all" || log.entity_type === auditFilter)
+                .map((log) => (
+                  <div key={log.id} className="rounded-xl border bg-muted/40 p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="font-mono text-[10px]">
+                          {log.action}
+                        </Badge>
+                        <span className="font-semibold text-foreground">{log.actor_name}</span>
+                        <span className="capitalize text-muted-foreground">({log.actor_role})</span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        {new Date(log.created_at).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-muted-foreground">{log.details}</p>
+                  </div>
+                ))}
             </CardContent>
           </Card>
         </div>

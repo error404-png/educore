@@ -378,7 +378,111 @@ export interface AssignmentItem {
   max_marks: number;
   my_submission_status?: string | null;
   my_submission_text?: string | null;
+  my_marks_awarded?: number | null;
+  my_teacher_feedback?: string | null;
   submissions_count: number;
+}
+
+export interface AssignmentSubmissionItem {
+  id: string;
+  assignment_id: string;
+  student_id: string;
+  student_name: string;
+  roll_number: number;
+  submission_text: string;
+  submitted_at: string;
+  status: string;
+  marks_awarded?: number | null;
+  teacher_feedback?: string | null;
+}
+
+export interface AiGradeSuggestion {
+  mode: string;
+  suggested_marks: number;
+  suggested_feedback: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  topic: string;
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+}
+
+export interface QuizGenerateResponse {
+  mode: string;
+  class_name: string;
+  subject_id: string;
+  subject_name: string;
+  topic: string;
+  questions: QuizQuestion[];
+}
+
+export interface QuizSubmitResponse {
+  score: number;
+  total_questions: number;
+  percentage: number;
+  results: Array<{
+    question_id: string;
+    is_correct: boolean;
+    selected_index: number;
+    correct_index: number;
+    explanation: string;
+  }>;
+}
+
+export interface SubjectMasteryItem {
+  subject_id: string;
+  subject_name: string;
+  subject_code: string;
+  attempts_count: number;
+  average_pct: number;
+  latest_topic: string;
+  latest_pct: number;
+}
+
+export interface AuditLogItem {
+  id: string;
+  actor_user_id: string;
+  actor_name: string;
+  actor_role: string;
+  action: string;
+  entity_type: string;
+  entity_id?: string | null;
+  details: string;
+  created_at: string;
+}
+
+export interface TrustCampusItem {
+  id: string;
+  branch_name: string;
+  branch_code: string;
+  city: string;
+  board: string;
+  student_count: number;
+  teacher_count: number;
+  attendance_rate_pct: number;
+  fee_collection_pct: number;
+  avg_exam_pct: number;
+  is_primary: boolean;
+}
+
+export interface SystemReadinessResponse {
+  environment: string;
+  supabase_configured: boolean;
+  data_source: string;
+  gemini_configured: boolean;
+  public_demo_switch_enabled: boolean;
+  cors_origins_count: number;
+  rls_migrations_ready: number;
+  checklist: Array<{
+    key: string;
+    label: string;
+    passed: boolean;
+    hint: string;
+  }>;
 }
 
 export interface MessagingContact {

@@ -12,10 +12,18 @@ from app.db.queries import (
     get_school_info,
     group_rows_by,
 )
-from app.db.supabase_client import fetch_table_rows, get_supabase_admin_client, insert_table_row, upsert_table_rows
+from app.db.supabase_client import (
+    fetch_table_rows,
+    get_supabase_admin_client,
+    insert_table_row,
+    update_table_row,
+    upsert_table_rows,
+)
 from app.schemas.common import (
     AssignmentCreateRequest,
+    AssignmentGradeRequest,
     AssignmentItem,
+    AssignmentSubmissionItem,
     AssignmentSubmitRequest,
     BulkAttendanceRequest,
     BulkMarksRequest,
@@ -34,6 +42,8 @@ from app.schemas.common import (
     TeacherDashboardResponse,
     UserContext,
 )
+from app.services.ai_service import extract_text_from_image_ocr, suggest_assignment_grade
+from app.services.audit_service import notify_student_and_parents, notify_user, record_audit_event
 from app.services.pdf_service import generate_report_card_pdf
 from app.services.rag_service import extract_text_from_upload, index_note_chunks
 
@@ -508,6 +518,27 @@ async def mark_bulk_attendance(
         )
 
     saved = upsert_table_rows("attendance_records", rows_to_upsert, ["school_id", "student_id", "attendance_date"])
+    profiles = {str(p["id"]): p for p in fetch_table_rows("profiles", filters={"school_id": school_id})}
+    classes = {str(c["id"]): c for c in fetch_table_rows("classes", filters={"school_id": school_id})}
+    cls_name = classes.get(payload.class_id, {}).get("name", "Class")
+    for entry in payload.records:
+        if entry.status in ("absent", "late"):
+            st_name = profiles.get(entry.student_id, {}).get("full_name", "Student")
+            notify_student_and_parents(
+                school_id=school_id,
+                student_id=entry.student_id,
+                category="attendance_alert",
+                title=f"Attendance Alert: {entry.status.title()} ({date_iso})",
+                message=f"{st_name} ({cls_name}) was marked {entry.status} on {date_iso}.",
+            )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="ATTENDANCE_SAVED",
+        entity_type="academics",
+        entity_id=payload.class_id,
+        details=f"Recorded attendance for {len(saved)} student(s) in {cls_name} on {date_iso}.",
+    )
     return {"status": "saved", "attendance_date": date_iso, "records_saved": len(saved)}
 
 
@@ -628,6 +659,25 @@ async def save_bulk_marks(
         )
 
     saved = upsert_table_rows("exam_marks", rows_to_upsert, ["school_id", "exam_id", "subject_id", "student_id"])
+    exam_name = exams[0].get("name", "Exam")
+    subs = fetch_table_rows("subjects", filters={"school_id": school_id, "id": payload.subject_id})
+    sub_name = subs[0].get("name", "Subject") if subs else "Subject"
+    for entry in payload.entries:
+        notify_student_and_parents(
+            school_id=school_id,
+            student_id=entry.student_id,
+            category="marks_alert",
+            title=f"Exam Marks Published: {sub_name}",
+            message=f"{exam_name} marks recorded: {entry.marks_obtained:g}/{entry.max_marks:g} (Grade {_compute_cbse_grade(entry.marks_obtained, entry.max_marks)}).",
+        )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="MARKS_SAVED",
+        entity_type="academics",
+        entity_id=payload.exam_id,
+        details=f"Published {len(saved)} {sub_name} mark(s) for {exam_name}.",
+    )
     return {"status": "saved", "marks_saved": len(saved)}
 
 
@@ -678,6 +728,23 @@ async def download_report_card_pdf(
     )
 
 
+@router.post("/notes/ocr-preview")
+async def ocr_preview_board_photo(
+    file: UploadFile = File(...),
+    current_user: UserContext = Depends(require_role("teacher", "admin")),
+) -> dict[str, str]:
+    """Extract syllabus text and formulas from an uploaded classroom board or notebook photo."""
+    if not file.filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Image file is required.")
+    image_bytes = await file.read()
+    mode, extracted_text = extract_text_from_image_ocr(
+        image_bytes=image_bytes,
+        mime_type=file.content_type or "image/jpeg",
+        filename=file.filename,
+    )
+    return {"mode": mode, "filename": file.filename, "extracted_text": extracted_text}
+
+
 @router.post("/notes/upload", status_code=status.HTTP_201_CREATED)
 async def upload_and_index_study_note(
     class_id: str = Form(...),
@@ -705,7 +772,15 @@ async def upload_and_index_study_note(
         file_bytes = await file.read()
         file_name = file.filename
         file_type = file.content_type or "application/octet-stream"
-        file_text = extract_text_from_upload(file.filename, file_bytes)
+        lower_name = file.filename.lower()
+        if file_type.startswith("image/") or lower_name.endswith((".png", ".jpg", ".jpeg", ".webp", ".heic")):
+            _, file_text = extract_text_from_image_ocr(
+                image_bytes=file_bytes,
+                mime_type=file_type,
+                filename=file.filename,
+            )
+        else:
+            file_text = extract_text_from_upload(file.filename, file_bytes)
         if file_text:
             extracted = f"{extracted}\n\n{file_text}".strip() if extracted else file_text
 
@@ -753,6 +828,14 @@ async def upload_and_index_study_note(
         title=title.strip(),
         chapter=chapter.strip() or None,
         raw_text=extracted,
+    )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="NOTE_INDEXED",
+        entity_type="academics",
+        entity_id=note_id,
+        details=f"Uploaded '{title.strip()}' ({chunks_indexed} vector chunk(s)) for student RAG.",
     )
 
     return {
@@ -818,6 +901,8 @@ async def list_scoped_assignments(current_user: UserContext = Depends(get_curren
                 max_marks=float(a["max_marks"]),
                 my_submission_status=my_sub["status"] if my_sub else None,
                 my_submission_text=my_sub["submission_text"] if my_sub else None,
+                my_marks_awarded=float(my_sub["marks_awarded"]) if my_sub and my_sub.get("marks_awarded") is not None else None,
+                my_teacher_feedback=my_sub.get("teacher_feedback") if my_sub else None,
                 submissions_count=len(asg_subs),
             )
         )
@@ -897,6 +982,143 @@ async def submit_assignment(
         ["assignment_id", "student_id"],
     )
     return {"status": "submitted", "assignment_id": assignment_id}
+
+
+@router.get("/assignments/{assignment_id}/submissions", response_model=list[AssignmentSubmissionItem])
+async def list_assignment_submissions(
+    assignment_id: str,
+    current_user: UserContext = Depends(require_role("teacher", "admin")),
+) -> list[AssignmentSubmissionItem]:
+    """List student homework submissions for grading by the assigned teacher or admin."""
+    school_id = current_user.school_id
+    asgs = fetch_table_rows("assignments", filters={"school_id": school_id, "id": assignment_id})
+    if not asgs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found.")
+    asg = asgs[0]
+    _assert_teacher_class_access(current_user, str(asg["class_id"]), subject_id=str(asg["subject_id"]))
+
+    subs = fetch_table_rows("assignment_submissions", filters={"school_id": school_id, "assignment_id": assignment_id})
+    profiles = {str(p["id"]): p for p in fetch_table_rows("profiles", filters={"school_id": school_id})}
+    enrollments = {
+        str(e["student_id"]): e
+        for e in fetch_table_rows("student_enrollments", filters={"school_id": school_id, "class_id": str(asg["class_id"])})
+    }
+
+    return [
+        AssignmentSubmissionItem(
+            id=str(s["id"]),
+            assignment_id=assignment_id,
+            student_id=str(s["student_id"]),
+            student_name=profiles.get(str(s["student_id"]), {}).get("full_name", "Student"),
+            roll_number=int(enrollments.get(str(s["student_id"]), {}).get("roll_number", 0)),
+            submission_text=s["submission_text"],
+            submitted_at=s["submitted_at"],
+            status=s["status"],
+            marks_awarded=float(s["marks_awarded"]) if s.get("marks_awarded") is not None else None,
+            teacher_feedback=s.get("teacher_feedback"),
+        )
+        for s in sorted(subs, key=lambda x: str(x["submitted_at"]), reverse=True)
+    ]
+
+
+@router.post("/assignments/{assignment_id}/submissions/{submission_id}/ai-suggest")
+async def ai_suggest_submission_grade(
+    assignment_id: str,
+    submission_id: str,
+    current_user: UserContext = Depends(require_role("teacher", "admin")),
+) -> dict[str, str | float]:
+    """Generate an AI-suggested rubric score and constructive feedback for a submission."""
+    school_id = current_user.school_id
+    asgs = fetch_table_rows("assignments", filters={"school_id": school_id, "id": assignment_id})
+    if not asgs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found.")
+    asg = asgs[0]
+    _assert_teacher_class_access(current_user, str(asg["class_id"]), subject_id=str(asg["subject_id"]))
+
+    subs = fetch_table_rows(
+        "assignment_submissions",
+        filters={"school_id": school_id, "assignment_id": assignment_id, "id": submission_id},
+    )
+    if not subs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found.")
+
+    return suggest_assignment_grade(
+        assignment_title=asg["title"],
+        instructions=asg["instructions"],
+        max_marks=float(asg["max_marks"]),
+        submission_text=subs[0]["submission_text"],
+    )
+
+
+@router.patch("/assignments/{assignment_id}/submissions/{submission_id}/grade", response_model=AssignmentSubmissionItem)
+async def grade_assignment_submission(
+    assignment_id: str,
+    submission_id: str,
+    payload: AssignmentGradeRequest,
+    current_user: UserContext = Depends(require_role("teacher", "admin")),
+) -> AssignmentSubmissionItem:
+    """Save teacher-approved marks and feedback for a student assignment submission."""
+    school_id = current_user.school_id
+    asgs = fetch_table_rows("assignments", filters={"school_id": school_id, "id": assignment_id})
+    if not asgs:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found.")
+    asg = asgs[0]
+    _assert_teacher_class_access(current_user, str(asg["class_id"]), subject_id=str(asg["subject_id"]))
+
+    if payload.marks_awarded > float(asg["max_marks"]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Marks awarded cannot exceed max marks ({asg['max_marks']}).",
+        )
+
+    updated = update_table_row(
+        "assignment_submissions",
+        filters={"school_id": school_id, "assignment_id": assignment_id, "id": submission_id},
+        updates={
+            "status": "graded",
+            "marks_awarded": round(payload.marks_awarded, 2),
+            "teacher_feedback": payload.teacher_feedback.strip(),
+        },
+    )
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Submission not found.")
+
+    profiles = {str(p["id"]): p for p in fetch_table_rows("profiles", filters={"school_id": school_id})}
+    enrollments = {
+        str(e["student_id"]): e
+        for e in fetch_table_rows("student_enrollments", filters={"school_id": school_id, "class_id": str(asg["class_id"])})
+    }
+    student_id = str(updated["student_id"])
+    student_name = profiles.get(student_id, {}).get("full_name", "Student")
+
+    notify_user(
+        school_id=school_id,
+        user_id=student_id,
+        category="assignment",
+        title=f"Homework Graded: {asg['title']}",
+        message=f"Scored {payload.marks_awarded:g}/{float(asg['max_marks']):g}. Feedback: {payload.teacher_feedback.strip()}",
+    )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="ASSIGNMENT_GRADED",
+        entity_type="academics",
+        entity_id=submission_id,
+        details=f"Graded '{asg['title']}' for {student_name}: {payload.marks_awarded:g}/{asg['max_marks']}.",
+    )
+
+    return AssignmentSubmissionItem(
+        id=str(updated["id"]),
+        assignment_id=assignment_id,
+        student_id=student_id,
+        student_name=student_name,
+        roll_number=int(enrollments.get(student_id, {}).get("roll_number", 0)),
+        submission_text=updated["submission_text"],
+        submitted_at=updated["submitted_at"],
+        status=updated["status"],
+        marks_awarded=float(updated["marks_awarded"]),
+        teacher_feedback=updated.get("teacher_feedback"),
+    )
 
 
 @router.get("/messaging/contacts")

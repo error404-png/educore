@@ -13,6 +13,7 @@ from app.schemas.common import (
     StudentFeeBalanceRow,
     UserContext,
 )
+from app.services.audit_service import notify_student_and_parents, record_audit_event
 from app.services.pdf_service import generate_fee_receipt_pdf
 
 router = APIRouter(prefix="/fees", tags=["Fees"])
@@ -156,6 +157,21 @@ async def record_fee_transaction(
             "notes": payload.notes,
             "transaction_at": now_iso,
         },
+    )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action=f"FEE_{payload.transaction_type.upper()}",
+        entity_type="fees",
+        entity_id=str(created["id"]),
+        details=f"{payload.transaction_type.title()} INR {payload.amount_inr:.2f} for {students[0]['full_name']} ({payload.fee_head}).",
+    )
+    notify_student_and_parents(
+        school_id=school_id,
+        student_id=payload.student_id,
+        category="fee_reminder",
+        title=f"Fee {payload.transaction_type.title()}: {payload.fee_head}",
+        message=f"INR {payload.amount_inr:.2f} recorded for {students[0]['full_name']}" + (f" (Receipt {receipt_number})" if receipt_number else "."),
     )
 
     return FeeTransactionItem(

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import {
   BookOpen,
   CalendarCheck,
+  Camera,
   CheckCircle2,
   ClipboardEdit,
   Download,
@@ -22,7 +23,9 @@ import { Input } from "@/components/ui/input";
 import { apiRequest, downloadPdf, downloadPostPdf, uploadFormData } from "@/lib/api";
 import { cn, formatINR, formatMonthYear } from "@/lib/utils";
 import type {
+  AiGradeSuggestion,
   AssignmentItem,
+  AssignmentSubmissionItem,
   AttendanceStatusType,
   ClassStudentRow,
   ExamOption,
@@ -113,6 +116,14 @@ export function TeacherDashboard() {
   const [noteText, setNoteText] = useState("");
   const [noteFile, setNoteFile] = useState<File | null>(null);
   const [uploadingNote, setUploadingNote] = useState(false);
+  const [extractingOcr, setExtractingOcr] = useState(false);
+
+  // Assignment Submissions & AI Grading state
+  const [expandedAsgId, setExpandedAsgId] = useState<string | null>(null);
+  const [submissionsByAsg, setSubmissionsByAsg] = useState<Record<string, AssignmentSubmissionItem[]>>({});
+  const [gradeDrafts, setGradeDrafts] = useState<Record<string, { marks: string; feedback: string }>>({});
+  const [suggestingSubId, setSuggestingSubId] = useState<string | null>(null);
+  const [savingSubId, setSavingSubId] = useState<string | null>(null);
 
   // AI Question Paper Generator state
   const [paperAssignmentKey, setPaperAssignmentKey] = useState("");
@@ -358,6 +369,100 @@ export function TeacherDashboard() {
       setStatusBanner(err instanceof Error ? err.message : "Failed to upload & index study note");
     } finally {
       setUploadingNote(false);
+    }
+  };
+
+  const handleOcrPhotoScan = async (file: File | null) => {
+    if (!file) return;
+    setExtractingOcr(true);
+    setNoteFile(file);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await uploadFormData<{ mode: string; filename: string; extracted_text: string }>(
+        "/academics/notes/ocr-preview",
+        form,
+      );
+      setNoteText((prev) => (prev ? `${prev}\n\n${res.extracted_text}` : res.extracted_text));
+      setStatusBanner(`Extracted classroom photo text from "${res.filename}" (${res.mode}). Review and index below.`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to extract text from photo");
+    } finally {
+      setExtractingOcr(false);
+    }
+  };
+
+  const handleToggleSubmissions = async (assignmentId: string) => {
+    if (expandedAsgId === assignmentId) {
+      setExpandedAsgId(null);
+      return;
+    }
+    setExpandedAsgId(assignmentId);
+    try {
+      const subs = await apiRequest<AssignmentSubmissionItem[]>(
+        `/academics/assignments/${assignmentId}/submissions`,
+      );
+      setSubmissionsByAsg((prev) => ({ ...prev, [assignmentId]: subs }));
+      setGradeDrafts((prev) => {
+        const next = { ...prev };
+        for (const s of subs) {
+          if (!next[s.id]) {
+            next[s.id] = {
+              marks: s.marks_awarded !== null && s.marks_awarded !== undefined ? String(s.marks_awarded) : "",
+              feedback: s.teacher_feedback ?? "",
+            };
+          }
+        }
+        return next;
+      });
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to load submissions");
+    }
+  };
+
+  const handleAiSuggestGrade = async (assignmentId: string, subId: string) => {
+    setSuggestingSubId(subId);
+    try {
+      const res = await apiRequest<AiGradeSuggestion>(
+        `/academics/assignments/${assignmentId}/submissions/${subId}/ai-suggest`,
+        { method: "POST" },
+      );
+      setGradeDrafts((prev) => ({
+        ...prev,
+        [subId]: { marks: String(res.suggested_marks), feedback: res.suggested_feedback },
+      }));
+      setStatusBanner(`AI suggested ${res.suggested_marks} marks (${res.mode}). Review & save below.`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to suggest AI grade");
+    } finally {
+      setSuggestingSubId(null);
+    }
+  };
+
+  const handleSaveSubmissionGrade = async (assignmentId: string, subId: string) => {
+    const draft = gradeDrafts[subId];
+    if (!draft) return;
+    setSavingSubId(subId);
+    try {
+      const updated = await apiRequest<AssignmentSubmissionItem>(
+        `/academics/assignments/${assignmentId}/submissions/${subId}/grade`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            marks_awarded: Number(draft.marks || 0),
+            teacher_feedback: draft.feedback || "Reviewed.",
+          }),
+        },
+      );
+      setSubmissionsByAsg((prev) => ({
+        ...prev,
+        [assignmentId]: (prev[assignmentId] ?? []).map((s) => (s.id === subId ? updated : s)),
+      }));
+      setStatusBanner(`Saved grade ${updated.marks_awarded} for ${updated.student_name}.`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to save grade");
+    } finally {
+      setSavingSubId(null);
     }
   };
 
@@ -1272,12 +1377,30 @@ export function TeacherDashboard() {
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-foreground/90">Upload PDF / TXT (Optional)</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">
+                    Upload PDF / TXT / Board Photo
+                  </label>
                   <Input
                     type="file"
-                    accept=".pdf,.txt,.md"
+                    accept="image/*,.pdf,.txt,.md"
                     onChange={(e) => setNoteFile(e.target.files?.[0] ?? null)}
                   />
+                </div>
+                <div className="rounded-lg border border-dashed bg-muted/40 p-2.5 text-xs">
+                  <label className="flex cursor-pointer items-center justify-between gap-2 font-medium text-primary">
+                    <span className="flex items-center gap-1.5">
+                      <Camera className="h-4 w-4" />
+                      {extractingOcr ? "Scanning photo via Gemini Vision..." : "Scan Board / Page Photo (AI OCR)"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="sr-only"
+                      disabled={extractingOcr}
+                      onChange={(e) => void handleOcrPhotoScan(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-foreground/90">Syllabus Content / Key Formulas</label>
@@ -1528,18 +1651,105 @@ export function TeacherDashboard() {
                   </Button>
                 </form>
 
-                <div className="space-y-2">
-                  {assignments.map((a) => (
-                    <div key={a.id} className="rounded-lg border p-3 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-foreground">{a.title}</p>
-                        <Badge variant="outline">{a.submissions_count} submitted</Badge>
+                <div className="space-y-2.5">
+                  {assignments.map((a) => {
+                    const isOpen = expandedAsgId === a.id;
+                    const subs = submissionsByAsg[a.id] ?? [];
+                    return (
+                      <div key={a.id} className="rounded-lg border p-3 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-foreground">{a.title}</p>
+                            <p className="mt-0.5 text-muted-foreground">
+                              {a.class_name} • {a.subject_name} • Due {a.due_date} ({a.max_marks}M)
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void handleToggleSubmissions(a.id)}
+                          >
+                            {isOpen ? "Hide" : `Review (${a.submissions_count})`}
+                          </Button>
+                        </div>
+
+                        {isOpen && (
+                          <div className="mt-3 space-y-2.5 border-t pt-2.5">
+                            {subs.length === 0 ? (
+                              <p className="text-muted-foreground">No student submissions yet.</p>
+                            ) : (
+                              subs.map((sub) => {
+                                const draft = gradeDrafts[sub.id] ?? { marks: "", feedback: "" };
+                                return (
+                                  <div key={sub.id} className="space-y-2 rounded-lg border bg-muted/40 p-2.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <p className="font-semibold text-foreground">
+                                        #{sub.roll_number} {sub.student_name}
+                                      </p>
+                                      <Badge variant={sub.status === "graded" ? "success" : "secondary"}>
+                                        {sub.status}
+                                      </Badge>
+                                    </div>
+                                    <p className="rounded border bg-card p-2 text-foreground/90">
+                                      {sub.submission_text}
+                                    </p>
+                                    <div className="grid grid-cols-3 gap-2">
+                                      <Input
+                                        type="number"
+                                        min={0}
+                                        max={a.max_marks}
+                                        step="0.5"
+                                        placeholder={`/${a.max_marks}`}
+                                        value={draft.marks}
+                                        onChange={(e) =>
+                                          setGradeDrafts((prev) => ({
+                                            ...prev,
+                                            [sub.id]: { ...draft, marks: e.target.value },
+                                          }))
+                                        }
+                                      />
+                                      <Input
+                                        className="col-span-2"
+                                        placeholder="Teacher feedback..."
+                                        value={draft.feedback}
+                                        onChange={(e) =>
+                                          setGradeDrafts((prev) => ({
+                                            ...prev,
+                                            [sub.id]: { ...draft, feedback: e.target.value },
+                                          }))
+                                        }
+                                      />
+                                    </div>
+                                    <div className="flex flex-wrap justify-end gap-2">
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="secondary"
+                                        disabled={suggestingSubId === sub.id}
+                                        onClick={() => void handleAiSuggestGrade(a.id, sub.id)}
+                                      >
+                                        <Sparkles className="h-3.5 w-3.5" />
+                                        {suggestingSubId === sub.id ? "Suggesting..." : "AI Suggest Grade"}
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        size="sm"
+                                        disabled={savingSubId === sub.id || !draft.marks}
+                                        onClick={() => void handleSaveSubmissionGrade(a.id, sub.id)}
+                                      >
+                                        {savingSubId === sub.id ? "Saving..." : "Save Grade"}
+                                      </Button>
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <p className="mt-1 text-muted-foreground">
-                        {a.class_name} • {a.subject_name} • Due {a.due_date}
-                      </p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
