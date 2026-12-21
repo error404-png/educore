@@ -53,7 +53,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 p-4">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
@@ -120,7 +120,7 @@ export function LoginPage() {
                 </div>
               )}
 
-              <Button type="submit" className="w-full" disabled={submitting}>
+              <Button type="submit" className="h-11 w-full md:h-9" disabled={submitting}>
                 {submitting ? "Signing in..." : "Sign In with Supabase"}
               </Button>
             </form>
@@ -153,7 +153,7 @@ export function LoginPage() {
                   key={acc.role}
                   type="button"
                   onClick={() => void handleDevEnter(acc.role)}
-                  className="rounded-lg border border-amber-300 bg-white p-2.5 text-left transition hover:border-amber-500 hover:bg-amber-50"
+                  className="min-h-[60px] rounded-xl border border-amber-300 bg-white p-3 text-left transition hover:border-amber-500 hover:bg-amber-50 active:scale-95"
                 >
                   <p className="text-xs font-semibold capitalize text-slate-900">{acc.role}</p>
                   <p className="truncate text-xs font-medium text-slate-700">{acc.full_name}</p>

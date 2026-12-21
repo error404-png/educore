@@ -26,7 +26,6 @@ export function PersonalRagChatbot() {
   const [expandedSourcesIdx, setExpandedSourcesIdx] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset conversation & load role-specific suggestions whenever logged-in user changes
   useEffect(() => {
     if (!user) return;
     setMessages([
@@ -112,9 +111,9 @@ export function PersonalRagChatbot() {
   };
 
   return (
-    <div className="fixed bottom-5 left-5 z-50 flex flex-col items-start">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 z-50 flex flex-col items-start md:bottom-5 md:left-5">
       {open && (
-        <div className="mb-3 flex h-[520px] w-[calc(100vw-2.5rem)] max-w-[400px] flex-col overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-2xl">
+        <div className="mb-2.5 flex h-[min(70dvh,520px)] w-[calc(100vw-1.5rem)] max-w-[400px] flex-col overflow-hidden rounded-2xl border border-indigo-200 bg-white shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between border-b bg-gradient-to-r from-indigo-700 to-blue-700 px-4 py-3 text-white">
             <div className="flex items-center gap-2.5">
@@ -139,7 +138,7 @@ export function PersonalRagChatbot() {
                 type="button"
                 onClick={handleReset}
                 title="Clear conversation"
-                className="rounded-md p-1.5 text-indigo-100 transition hover:bg-white/15 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-indigo-100 transition hover:bg-white/15 hover:text-white"
               >
                 <RotateCcw className="h-4 w-4" />
               </button>
@@ -147,7 +146,7 @@ export function PersonalRagChatbot() {
                 type="button"
                 onClick={() => setOpen(false)}
                 title="Minimize"
-                className="rounded-md p-1.5 text-indigo-100 transition hover:bg-white/15 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-md text-indigo-100 transition hover:bg-white/15 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -155,7 +154,7 @@ export function PersonalRagChatbot() {
           </div>
 
           {/* Messages */}
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3.5">
+          <div ref={scrollRef} className="touch-scroll flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3.5">
             {messages.map((msg, idx) => (
               <div
                 key={idx}
@@ -163,7 +162,7 @@ export function PersonalRagChatbot() {
               >
                 <div
                   className={cn(
-                    "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm",
+                    "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed shadow-sm md:text-xs",
                     msg.role === "user"
                       ? "rounded-br-sm bg-primary text-primary-foreground"
                       : "rounded-bl-sm border bg-white text-slate-800",
@@ -176,7 +175,7 @@ export function PersonalRagChatbot() {
                       <button
                         type="button"
                         onClick={() => setExpandedSourcesIdx(expandedSourcesIdx === idx ? null : idx)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 hover:underline"
+                        className="inline-flex min-h-[28px] items-center gap-1 text-[11px] font-medium text-indigo-600 hover:underline"
                       >
                         <Sparkles className="h-3 w-3" />
                         {msg.sources.length} RAG context sources
@@ -222,14 +221,14 @@ export function PersonalRagChatbot() {
 
           {/* Role-Specific Starter Chips */}
           {suggestions.length > 0 && (
-            <div className="flex gap-1.5 overflow-x-auto border-t bg-white px-3 py-2">
+            <div className="no-scrollbar touch-scroll flex gap-1.5 overflow-x-auto border-t bg-white px-3 py-2">
               {suggestions.map((s, idx) => (
                 <button
                   key={idx}
                   type="button"
                   disabled={sending}
                   onClick={() => void sendPrompt(s)}
-                  className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-medium text-indigo-800 transition hover:bg-indigo-100"
+                  className="min-h-[32px] shrink-0 rounded-full border border-indigo-200 bg-indigo-50/70 px-3 py-1 text-[11px] font-medium text-indigo-800 transition hover:bg-indigo-100 active:scale-95"
                 >
                   {s}
                 </button>
@@ -243,10 +242,15 @@ export function PersonalRagChatbot() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={`Ask about your ${user.role} info...`}
-              className="h-9 text-xs"
+              className="text-base md:h-9 md:text-xs"
               disabled={sending}
             />
-            <Button type="submit" size="icon" className="h-9 w-9 shrink-0" disabled={sending || !input.trim()}>
+            <Button
+              type="submit"
+              size="icon"
+              className="h-10 w-10 shrink-0 md:h-9 md:w-9"
+              disabled={sending || !input.trim()}
+            >
               <Send className="h-4 w-4" />
             </Button>
           </form>
@@ -257,14 +261,14 @@ export function PersonalRagChatbot() {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="group flex items-center gap-2.5 rounded-full border border-indigo-500/30 bg-gradient-to-r from-indigo-700 to-blue-700 px-4 py-2.5 text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl"
+        className="group flex min-h-[42px] items-center gap-2 rounded-full border border-indigo-500/30 bg-gradient-to-r from-indigo-700 to-blue-700 px-3.5 py-2 text-white shadow-lg transition-all hover:scale-[1.02] hover:shadow-xl active:scale-95 md:gap-2.5 md:px-4 md:py-2.5"
       >
         <span className="relative flex h-2.5 w-2.5">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
           <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
         </span>
         <MessageSquare className="h-4 w-4" />
-        <span className="text-xs font-semibold">EduCore AI Assistant</span>
+        <span className="text-xs font-semibold">AI Copilot</span>
         <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] capitalize">
           {user.role}
         </span>

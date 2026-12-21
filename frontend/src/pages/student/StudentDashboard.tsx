@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   BookOpen,
   CalendarCheck,
@@ -17,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiRequest, downloadPdf } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import type {
   AssignmentItem,
   ScopedTutorResponse,
@@ -30,10 +32,37 @@ interface TutorChatTurn {
   response: ScopedTutorResponse;
 }
 
+type StudentTab = "overview" | "ai-tutor" | "assignments" | "timetable" | "notes";
+
+const VALID_STUDENT_TABS: StudentTab[] = ["overview", "ai-tutor", "assignments", "timetable", "notes"];
+
+const STARTER_DOUBTS = [
+  "Explain discriminant D = b² - 4ac",
+  "Mirror formula sign convention",
+  "SQL INNER JOIN vs LEFT JOIN",
+  "Summarize key formulas from my notes",
+];
+
 export function StudentDashboard() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<StudentDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const rawTab = searchParams.get("tab") as StudentTab | null;
+  const activeTab: StudentTab = rawTab && VALID_STUDENT_TABS.includes(rawTab) ? rawTab : "overview";
+
+  const setActiveTab = useCallback(
+    (tab: StudentTab) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === "overview") next.delete("tab");
+        else next.set("tab", tab);
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
 
   const [selectedSubjectId, setSelectedSubjectId] = useState("");
   const [question, setQuestion] = useState("");
@@ -89,12 +118,11 @@ export function StudentDashboard() {
     }
   };
 
-  const handleAskTutor = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSubjectId || !question.trim() || !data) return;
+  const submitTutorQuestion = async (qText: string) => {
+    if (!selectedSubjectId || !qText.trim() || !data || asking) return;
     setAsking(true);
     setTutorError(null);
-    const qText = question.trim();
+    const cleaned = qText.trim();
     const subjectName =
       data.subjects.find((s) => String(s.id) === selectedSubjectId)?.name ?? "Subject";
     try {
@@ -102,16 +130,21 @@ export function StudentDashboard() {
         method: "POST",
         body: JSON.stringify({
           subject_id: selectedSubjectId,
-          question: qText,
+          question: cleaned,
         }),
       });
-      setChatHistory((prev) => [{ question: qText, subjectName, response: reply }, ...prev]);
+      setChatHistory((prev) => [{ question: cleaned, subjectName, response: reply }, ...prev]);
       setQuestion("");
     } catch (err) {
       setTutorError(err instanceof Error ? err.message : "Failed to query scoped AI tutor");
     } finally {
       setAsking(false);
     }
+  };
+
+  const handleAskTutor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitTutorQuestion(question);
   };
 
   if (loading) {
@@ -123,92 +156,214 @@ export function StudentDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="md:col-span-2">
-          <CardHeader className="pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-xl">{data.student.full_name}</CardTitle>
-                <CardDescription>
-                  {data.class_name} • Roll #{data.roll_number} • Adm{" "}
-                  {data.student.admission_number ?? "N/A"}
-                </CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline">Active Enrollment</Badge>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void downloadPdf(
-                      `/academics/students/${data.student.user_id}/report-card/pdf`,
-                      `report-card-${data.student.admission_number ?? data.student.user_id}.pdf`,
-                    )
-                  }
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Report Card PDF
-                </Button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {data.recent_marks.slice(0, 4).map((m) => (
-              <div key={m.id} className="rounded-lg border bg-slate-50 px-3 py-2 text-xs">
-                <p className="font-semibold text-slate-900">
-                  {m.subject_code}: {m.marks_obtained}/{m.max_marks}
-                </p>
-                <p className="text-slate-500">
-                  {m.exam_name} ({m.grade ?? "-"})
-                </p>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardDescription>Attendance Summary</CardDescription>
-            <CalendarCheck className="h-4 w-4 text-emerald-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-slate-900">{data.attendance.percentage}%</div>
-            <p className="mt-1 text-xs text-slate-500">
-              {data.attendance.present_days} present • {data.attendance.late_days} late •{" "}
-              {data.attendance.absent_days} absent
-            </p>
-          </CardContent>
-        </Card>
+      {/* Mobile Compact Quick Pills (includes Notes which is beyond the 4-slot bottom bar) */}
+      <div className="no-scrollbar touch-scroll flex items-center gap-1.5 overflow-x-auto pb-1 md:hidden">
+        {[
+          { id: "overview" as StudentTab, label: "Overview" },
+          { id: "ai-tutor" as StudentTab, label: "AI Tutor" },
+          { id: "assignments" as StudentTab, label: `Tasks (${assignments.length})` },
+          { id: "timetable" as StudentTab, label: "Timetable" },
+          { id: "notes" as StudentTab, label: `Notes (${data.recent_notes.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95",
+              activeTab === tab.id
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : "border-slate-200 bg-white text-slate-600",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Enrolled Subjects Grid */}
-      <section id="subjects" className="space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Enrolled Subjects</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {data.subjects.map((sub) => (
-            <Card key={String(sub.id)}>
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
-                  <Badge variant="secondary">{sub.code}</Badge>
-                  <BookOpen className="h-4 w-4 text-primary" />
+      {/* Desktop Navigation Tabs */}
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: "overview" as StudentTab, label: "Overview & Subjects" },
+            { id: "ai-tutor" as StudentTab, label: "Scoped AI Tutor" },
+            { id: "assignments" as StudentTab, label: "Assignments" },
+            { id: "timetable" as StudentTab, label: "Class Timetable" },
+            { id: "notes" as StudentTab, label: "Class Notes Vault" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+                activeTab === tab.id
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <Badge variant="outline">{data.class_name}</Badge>
+      </div>
+
+      {activeTab === "overview" && (
+        <>
+          {/* Header Banner */}
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card className="md:col-span-2">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-xl">{data.student.full_name}</CardTitle>
+                    <CardDescription>
+                      {data.class_name} • Roll #{data.roll_number} • Adm{" "}
+                      {data.student.admission_number ?? "N/A"}
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">Active Enrollment</Badge>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void downloadPdf(
+                          `/academics/students/${data.student.user_id}/report-card/pdf`,
+                          `report-card-${data.student.admission_number ?? data.student.user_id}.pdf`,
+                        )
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Report Card PDF
+                    </Button>
+                  </div>
                 </div>
-                <CardTitle className="pt-2 text-base">{sub.name}</CardTitle>
-                <CardDescription className="text-xs">Faculty: {sub.teacher_name}</CardDescription>
+              </CardHeader>
+              <CardContent className="flex flex-wrap gap-2">
+                {data.recent_marks.slice(0, 4).map((m) => (
+                  <div key={m.id} className="rounded-lg border bg-slate-50 px-3 py-2 text-xs">
+                    <p className="font-semibold text-slate-900">
+                      {m.subject_code}: {m.marks_obtained}/{m.max_marks}
+                    </p>
+                    <p className="text-slate-500">
+                      {m.exam_name} ({m.grade ?? "-"})
+                    </p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardDescription>Attendance Summary</CardDescription>
+                <CalendarCheck className="h-4 w-4 text-emerald-600" />
               </CardHeader>
               <CardContent>
-                <p className="text-xs font-medium text-slate-600">
-                  {sub.notes_count} indexed study note{Number(sub.notes_count) === 1 ? "" : "s"}
+                <div className="text-3xl font-bold text-slate-900">{data.attendance.percentage}%</div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {data.attendance.present_days} present • {data.attendance.late_days} late •{" "}
+                  {data.attendance.absent_days} absent
                 </p>
               </CardContent>
             </Card>
-          ))}
-        </div>
-      </section>
+          </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* Scoped Study Notes List */}
-        <Card id="notes" className="lg:col-span-2">
+          {/* Quick Launch Cards */}
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card className="border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Syllabus-Locked RAG</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  Scoped AI Doubt-Solver
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  Ask doubts grounded in {data.ai_tutor_scope.indexed_notes_count} indexed class notes.
+                </p>
+                <Button size="sm" onClick={() => setActiveTab("ai-tutor")}>
+                  Ask AI Tutor
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Homework</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ClipboardList className="h-4 w-4 text-emerald-600" />
+                  Assignments ({assignments.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  {assignments.filter((a) => !a.my_submission_status).length} pending homework submission(s).
+                </p>
+                <Button size="sm" variant="outline" onClick={() => setActiveTab("assignments")}>
+                  View Assignments
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-amber-100 bg-gradient-to-br from-white to-amber-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Study Vault</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileText className="h-4 w-4 text-amber-600" />
+                  Class Notes ({data.recent_notes.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  Browse indexed PDFs &amp; chapter summaries uploaded by your teachers.
+                </p>
+                <Button size="sm" variant="secondary" onClick={() => setActiveTab("notes")}>
+                  Browse Notes Vault
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Enrolled Subjects Grid */}
+          <section id="subjects" className="space-y-3">
+            <h2 className="text-base font-semibold text-slate-900">Enrolled Subjects</h2>
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {data.subjects.map((sub) => (
+                <Card
+                  key={String(sub.id)}
+                  className="cursor-pointer transition-all hover:border-indigo-300 active:scale-[0.99]"
+                  onClick={() => {
+                    setSelectedSubjectId(String(sub.id));
+                    setActiveTab("ai-tutor");
+                  }}
+                >
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary">{sub.code}</Badge>
+                      <BookOpen className="h-4 w-4 text-primary" />
+                    </div>
+                    <CardTitle className="pt-2 text-base">{sub.name}</CardTitle>
+                    <CardDescription className="text-xs">Faculty: {sub.teacher_name}</CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-slate-600">
+                      {sub.notes_count} indexed study note{Number(sub.notes_count) === 1 ? "" : "s"}
+                    </p>
+                    <span className="text-[11px] font-semibold text-primary">Ask AI →</span>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {/* Scoped Study Notes List */}
+      {activeTab === "notes" && (
+        <Card id="notes">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-primary" />
@@ -216,31 +371,49 @@ export function StudentDashboard() {
             </CardTitle>
             <CardDescription>Scoped strictly to {data.class_name} syllabus</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="grid gap-3 sm:grid-cols-2">
             {data.recent_notes.map((note) => (
-              <div key={note.id} className="rounded-lg border bg-slate-50/70 p-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{note.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {note.subject_name} • {note.chapter ?? "Notes"} • By{" "}
-                      {note.uploaded_by_name ?? "Teacher"}
-                    </p>
+              <div key={note.id} className="flex flex-col justify-between rounded-xl border bg-slate-50/70 p-4">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{note.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {note.subject_name} • {note.chapter ?? "Notes"} • By{" "}
+                        {note.uploaded_by_name ?? "Teacher"}
+                      </p>
+                    </div>
+                    <Badge variant={note.is_indexed ? "success" : "secondary"} className="shrink-0">
+                      {note.is_indexed ? "RAG Indexed" : "Pending"}
+                    </Badge>
                   </div>
-                  <Badge variant={note.is_indexed ? "success" : "secondary"}>
-                    {note.is_indexed ? "RAG Indexed" : "Pending"}
-                  </Badge>
+                  {note.description && <p className="mt-2 text-xs text-slate-600">{note.description}</p>}
                 </div>
-                {note.description && <p className="mt-2 text-xs text-slate-600">{note.description}</p>}
+                <div className="mt-3 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const matched = data.subjects.find((s) => s.name === note.subject_name);
+                      if (matched) setSelectedSubjectId(String(matched.id));
+                      setActiveTab("ai-tutor");
+                    }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    Ask AI Tutor
+                  </Button>
+                </div>
               </div>
             ))}
           </CardContent>
         </Card>
+      )}
 
-        {/* Scoped AI Doubt-Solver */}
-        <Card id="ai-tutor" className="border-indigo-200 bg-gradient-to-b from-indigo-50/50 to-white lg:col-span-3">
+      {/* Scoped AI Doubt-Solver */}
+      {activeTab === "ai-tutor" && (
+        <Card id="ai-tutor" className="border-indigo-200 bg-gradient-to-b from-indigo-50/50 to-white">
           <CardHeader>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-primary" />
                 Scoped AI Doubt-Solver
@@ -263,6 +436,21 @@ export function StudentDashboard() {
               </span>
             </div>
 
+            {/* 1-Tap Mobile Starter Chips */}
+            <div className="no-scrollbar touch-scroll flex items-center gap-2 overflow-x-auto pb-1">
+              {STARTER_DOUBTS.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  disabled={asking}
+                  onClick={() => void submitTutorQuestion(chip)}
+                  className="shrink-0 rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 shadow-sm transition-all hover:bg-indigo-50 active:scale-95 disabled:opacity-50"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+
             <form onSubmit={(e) => void handleAskTutor(e)} className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
@@ -273,7 +461,7 @@ export function StudentDashboard() {
                     id="subject-select"
                     value={selectedSubjectId}
                     onChange={(e) => setSelectedSubjectId(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring md:h-9 md:text-sm"
                   >
                     {data.subjects.map((s) => (
                       <option key={String(s.id)} value={String(s.id)}>
@@ -287,7 +475,7 @@ export function StudentDashboard() {
                   <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor="doubt-input">
                     Ask a syllabus question
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                       id="doubt-input"
                       value={question}
@@ -295,7 +483,7 @@ export function StudentDashboard() {
                       placeholder="e.g., How does discriminant D determine roots?"
                       className="bg-white"
                     />
-                    <Button type="submit" disabled={asking || !question.trim()}>
+                    <Button type="submit" className="w-full sm:w-auto" disabled={asking || !question.trim()}>
                       <Send className="h-4 w-4" />
                       {asking ? "Thinking..." : "Ask"}
                     </Button>
@@ -351,11 +539,11 @@ export function StudentDashboard() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      )}
 
-      {/* Assignments & Weekly Timetable */}
-      <div className="grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-2">
+      {/* Assignments */}
+      {activeTab === "assignments" && (
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <ClipboardList className="h-4 w-4 text-primary" />
@@ -365,36 +553,36 @@ export function StudentDashboard() {
           </CardHeader>
           <CardContent className="space-y-3">
             {assignments.map((a) => (
-              <div key={a.id} className="space-y-2 rounded-lg border bg-slate-50/70 p-3 text-xs">
+              <div key={a.id} className="space-y-2.5 rounded-xl border bg-slate-50/70 p-3.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-semibold text-slate-900">{a.title}</p>
+                    <p className="text-sm font-semibold text-slate-900">{a.title}</p>
                     <p className="text-slate-500">
                       {a.subject_name} • Due {a.due_date} • {a.max_marks}M
                     </p>
                   </div>
-                  <Badge variant={a.my_submission_status ? "success" : "warning"} className="capitalize">
+                  <Badge variant={a.my_submission_status ? "success" : "warning"} className="capitalize shrink-0">
                     {a.my_submission_status ?? "Pending"}
                   </Badge>
                 </div>
                 <p className="text-slate-600">{a.instructions}</p>
                 {a.my_submission_text ? (
-                  <p className="rounded border bg-white p-2 text-slate-700">
+                  <p className="rounded-lg border bg-white p-2.5 text-slate-700">
                     <strong>Submitted:</strong> {a.my_submission_text}
                   </p>
                 ) : (
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                       value={submissionDrafts[a.id] ?? ""}
                       onChange={(e) =>
                         setSubmissionDrafts((prev) => ({ ...prev, [a.id]: e.target.value }))
                       }
                       placeholder="Enter your answer or notes..."
-                      className="h-8 bg-white text-xs"
+                      className="bg-white"
                     />
                     <Button
                       size="sm"
-                      className="h-8"
+                      className="w-full sm:w-auto"
                       disabled={submittingAsgId === a.id || !(submissionDrafts[a.id] || "").trim()}
                       onClick={() => void handleSubmitAssignment(a.id)}
                     >
@@ -406,8 +594,11 @@ export function StudentDashboard() {
             ))}
           </CardContent>
         </Card>
+      )}
 
-        <Card className="lg:col-span-3">
+      {/* Weekly Timetable */}
+      {activeTab === "timetable" && (
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <CalendarDays className="h-4 w-4 text-primary" />
@@ -419,7 +610,7 @@ export function StudentDashboard() {
             <TimetableGrid slots={timetableSlots} showTeacher />
           </CardContent>
         </Card>
-      </div>
+      )}
     </div>
   );
 }

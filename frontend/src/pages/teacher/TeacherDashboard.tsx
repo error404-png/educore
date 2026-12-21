@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   BookOpen,
   CalendarCheck,
@@ -38,13 +39,51 @@ import type {
 
 type TeacherTab = "overview" | "attendance" | "marks" | "notes" | "ai-paper" | "comms" | "payroll";
 
+const VALID_TEACHER_TABS: TeacherTab[] = [
+  "overview",
+  "attendance",
+  "marks",
+  "notes",
+  "ai-paper",
+  "comms",
+  "payroll",
+];
+
+function computeCbseGradePreview(obtained: number | null | undefined, maxMarks: number): string {
+  if (obtained === null || obtained === undefined || Number.isNaN(obtained) || maxMarks <= 0) return "-";
+  const pct = (obtained / maxMarks) * 100;
+  if (pct >= 91) return "A1";
+  if (pct >= 81) return "A2";
+  if (pct >= 71) return "B1";
+  if (pct >= 61) return "B2";
+  if (pct >= 51) return "C1";
+  if (pct >= 41) return "C2";
+  if (pct >= 33) return "D";
+  return "E";
+}
+
 export function TeacherDashboard() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<TeacherDashboardResponse | null>(null);
   const [payrollHistory, setPayrollHistory] = useState<PayrollRecordItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<TeacherTab>("overview");
+
+  const rawTab = searchParams.get("tab") as TeacherTab | null;
+  const activeTab: TeacherTab = rawTab && VALID_TEACHER_TABS.includes(rawTab) ? rawTab : "overview";
+
+  const setActiveTab = useCallback(
+    (tab: TeacherTab) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === "overview") next.delete("tab");
+        else next.set("tab", tab);
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
 
   // Attendance state
   const [attClassId, setAttClassId] = useState("");
@@ -434,8 +473,40 @@ export function TeacherDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Phase 2 Navigation Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+      {/* Mobile Compact Quick-Switch Pills (covers tabs beyond the 5-slot bottom bar) */}
+      <div className="flex items-center justify-between gap-2 md:hidden">
+        <div className="no-scrollbar touch-scroll flex flex-1 items-center gap-1.5 overflow-x-auto pb-1">
+          {[
+            { id: "overview" as TeacherTab, label: "Overview" },
+            { id: "attendance" as TeacherTab, label: "Attendance" },
+            { id: "marks" as TeacherTab, label: "Marks" },
+            { id: "notes" as TeacherTab, label: "Notes" },
+            { id: "ai-paper" as TeacherTab, label: "AI Paper" },
+            { id: "comms" as TeacherTab, label: "Timetable" },
+            { id: "payroll" as TeacherTab, label: "Payslips" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors active:scale-95",
+                activeTab === tab.id
+                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                  : "border-slate-200 bg-white text-slate-600",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <Badge variant="outline" className="shrink-0 text-[11px]">
+          {data.teacher.employee_code ?? "Faculty"}
+        </Badge>
+      </div>
+
+      {/* Desktop Navigation Tabs */}
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "overview" as TeacherTab, label: "Overview & Leaves" },
@@ -742,7 +813,7 @@ export function TeacherDashboard() {
                   <select
                     value={attClassId}
                     onChange={(e) => setAttClassId(e.target.value)}
-                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                    className="h-10 rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
                   >
                     {uniqueClasses.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -753,13 +824,94 @@ export function TeacherDashboard() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-600">Date</label>
-                  <Input type="date" value={attDate} onChange={(e) => setAttDate(e.target.value)} className="w-40" />
+                  <Input type="date" value={attDate} onChange={(e) => setAttDate(e.target.value)} className="w-full sm:w-40" />
                 </div>
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="overflow-x-auto">
+            {/* Quick summary & one-tap Mark All Present */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-slate-50 px-3 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-emerald-700">
+                  Present: {attRows.filter((r) => r.attendance_status === "present").length}
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="font-semibold text-red-600">
+                  Absent: {attRows.filter((r) => r.attendance_status === "absent").length}
+                </span>
+                <span className="text-slate-300">•</span>
+                <span className="font-semibold text-amber-600">
+                  Late: {attRows.filter((r) => r.attendance_status === "late").length}
+                </span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setAttRows((prev) => prev.map((item) => ({ ...item, attendance_status: "present" })))
+                }
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                Mark All Present
+              </Button>
+            </div>
+
+            {/* Mobile stacked attendance cards */}
+            <div className="space-y-2.5 md:hidden">
+              {attRows.map((row) => (
+                <div key={row.student_id} className="rounded-xl border bg-white p-3.5 shadow-sm">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-slate-900">{row.full_name}</p>
+                      <p className="font-mono text-xs text-slate-500">Roll #{row.roll_number}</p>
+                    </div>
+                    <Badge
+                      variant={
+                        row.attendance_status === "present"
+                          ? "success"
+                          : row.attendance_status === "absent"
+                            ? "destructive"
+                            : "warning"
+                      }
+                      className="capitalize"
+                    >
+                      {row.attendance_status}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["present", "absent", "late"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() =>
+                          setAttRows((prev) =>
+                            prev.map((item) =>
+                              item.student_id === row.student_id ? { ...item, attendance_status: st } : item,
+                            ),
+                          )
+                        }
+                        className={cn(
+                          "min-h-[40px] rounded-lg border text-xs font-semibold capitalize transition-all active:scale-95",
+                          row.attendance_status === st
+                            ? st === "present"
+                              ? "border-emerald-600 bg-emerald-600 text-white shadow-sm"
+                              : st === "absent"
+                                ? "border-red-600 bg-red-600 text-white shadow-sm"
+                                : "border-amber-600 bg-amber-600 text-white shadow-sm"
+                            : "border-slate-200 bg-slate-50 text-slate-700",
+                        )}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs uppercase text-slate-500">
@@ -810,7 +962,11 @@ export function TeacherDashboard() {
               </table>
             </div>
             <div className="flex justify-end">
-              <Button onClick={() => void handleSaveAttendance()} disabled={savingAtt || attRows.length === 0}>
+              <Button
+                className="w-full sm:w-auto"
+                onClick={() => void handleSaveAttendance()}
+                disabled={savingAtt || attRows.length === 0}
+              >
                 {savingAtt ? "Saving Attendance..." : "Save Class Attendance"}
               </Button>
             </div>
@@ -835,7 +991,7 @@ export function TeacherDashboard() {
                   <select
                     value={markAssignmentKey}
                     onChange={(e) => setMarkAssignmentKey(e.target.value)}
-                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                    className="h-10 rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -849,7 +1005,7 @@ export function TeacherDashboard() {
                   <select
                     value={selectedExamId}
                     onChange={(e) => setSelectedExamId(e.target.value)}
-                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                    className="h-10 rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
                   >
                     {exams.map((ex) => (
                       <option key={ex.id} value={ex.id}>
@@ -862,7 +1018,67 @@ export function TeacherDashboard() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="overflow-x-auto">
+            {/* Mobile stacked marks cards */}
+            <div className="space-y-3 md:hidden">
+              {markRows.map((row) => {
+                const liveGrade = row.grade ?? computeCbseGradePreview(row.marks_obtained, row.max_marks);
+                return (
+                  <div key={row.student_id} className="space-y-2.5 rounded-xl border bg-white p-3.5 shadow-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-slate-900">{row.full_name}</p>
+                        <p className="font-mono text-xs text-slate-500">
+                          Roll #{row.roll_number} • Max {row.max_marks}
+                        </p>
+                      </div>
+                      <Badge variant="outline">Grade {liveGrade}</Badge>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">Marks</label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={row.max_marks}
+                          step="0.5"
+                          value={row.marks_obtained ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value === "" ? null : Number(e.target.value);
+                            setMarkRows((prev) =>
+                              prev.map((m) =>
+                                m.student_id === row.student_id
+                                  ? {
+                                      ...m,
+                                      marks_obtained: val,
+                                      grade: computeCbseGradePreview(val, row.max_marks),
+                                    }
+                                  : m,
+                              ),
+                            );
+                          }}
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">Teacher Remarks</label>
+                        <Input
+                          value={row.teacher_remarks ?? ""}
+                          onChange={(e) =>
+                            setMarkRows((prev) =>
+                              prev.map((m) =>
+                                m.student_id === row.student_id ? { ...m, teacher_remarks: e.target.value } : m,
+                              ),
+                            )
+                          }
+                          placeholder="Feedback for parent..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs uppercase text-slate-500">
@@ -918,7 +1134,11 @@ export function TeacherDashboard() {
               </table>
             </div>
             <div className="flex justify-end">
-              <Button onClick={() => void handleSaveMarks()} disabled={savingMarks || markRows.length === 0}>
+              <Button
+                className="w-full sm:w-auto"
+                onClick={() => void handleSaveMarks()}
+                disabled={savingMarks || markRows.length === 0}
+              >
                 {savingMarks ? "Saving Marks..." : "Save Exam Marks"}
               </Button>
             </div>
@@ -936,7 +1156,34 @@ export function TeacherDashboard() {
             <CardDescription>Download official PDF payslips with PF, TDS, and LOP breakdown</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
+            {/* Mobile stacked payslip cards */}
+            <div className="space-y-3 md:hidden">
+              {payrollHistory.map((pr) => (
+                <div key={pr.id} className="rounded-xl border bg-white p-3.5 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-mono text-xs font-semibold text-slate-700">{pr.payslip_number}</p>
+                      <p className="mt-0.5 text-lg font-bold text-emerald-700">{formatINR(pr.net_pay_inr)}</p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => void handleDownloadPayslip(pr)}>
+                      <Download className="h-3.5 w-3.5" />
+                      PDF
+                    </Button>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-3 border-t pt-2 text-xs text-slate-600">
+                    <span>Gross: {formatINR(pr.gross_pay_inr)}</span>
+                    <span className="text-red-600">
+                      Tax/PF: -{formatINR(pr.pf_deduction_inr + pr.tds_deduction_inr + pr.professional_tax_inr)}
+                    </span>
+                    {pr.leave_deduction_inr > 0 && (
+                      <span className="text-amber-700">LOP: -{formatINR(pr.leave_deduction_inr)}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b text-xs uppercase text-slate-500">
@@ -998,7 +1245,7 @@ export function TeacherDashboard() {
                   <select
                     value={noteAssignmentKey}
                     onChange={(e) => setNoteAssignmentKey(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -1096,7 +1343,7 @@ export function TeacherDashboard() {
                   <select
                     value={paperAssignmentKey}
                     onChange={(e) => setPaperAssignmentKey(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -1134,7 +1381,7 @@ export function TeacherDashboard() {
                     <select
                       value={paperDifficulty}
                       onChange={(e) => setPaperDifficulty(e.target.value as "easy" | "balanced" | "challenging")}
-                      className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                      className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-sm"
                     >
                       <option value="easy">Easy</option>
                       <option value="balanced">Balanced</option>
@@ -1248,7 +1495,7 @@ export function TeacherDashboard() {
                   <select
                     value={asgAssignmentKey}
                     onChange={(e) => setAsgAssignmentKey(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-xs"
+                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-xs"
                   >
                     {data.assigned_classes.map((ac) => (
                       <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
@@ -1307,7 +1554,7 @@ export function TeacherDashboard() {
                   <select
                     value={msgContactKey}
                     onChange={(e) => setMsgContactKey(e.target.value)}
-                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-xs"
+                    className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-xs"
                   >
                     {contacts.map((c) => (
                       <option key={`${c.student_id}::${c.recipient_id}`} value={`${c.student_id}::${c.recipient_id}`}>

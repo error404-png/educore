@@ -11,10 +11,12 @@ import {
   Play,
   PlusCircle,
   Receipt,
+  Search,
   UserCheck,
   Users,
   X,
 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import { TimetableGrid } from "@/components/TimetableGrid";
 import { Badge } from "@/components/ui/badge";
@@ -44,7 +46,15 @@ export function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab");
+  const activeTab: AdminTab =
+    rawTab === "fees" || rawTab === "payroll" || rawTab === "timetable" || rawTab === "directory"
+      ? rawTab
+      : "overview";
+  const setActiveTab = (tab: AdminTab) => setSearchParams({ tab });
+  const [directoryQuery, setDirectoryQuery] = useState("");
+  const [directoryRoleFilter, setDirectoryRoleFilter] = useState<string>("all");
 
   // Record Fee Transaction Form
   const [feeStudentId, setFeeStudentId] = useState("");
@@ -253,9 +263,9 @@ export function AdminDashboard() {
     kpis.fee_billed_inr > 0 ? Math.round((kpis.fee_collected_inr / kpis.fee_billed_inr) * 100) : 0;
 
   return (
-    <div className="space-y-6">
-      {/* Admin Section Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+    <div className="space-y-4 md:space-y-6">
+      {/* Desktop Admin Section Tabs (Mobile uses iOS bottom tab bar) */}
+      <div className="hidden flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm md:flex">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: "overview" as AdminTab, label: "Overview & Approvals" },
@@ -283,19 +293,19 @@ export function AdminDashboard() {
       </div>
 
       {statusBanner && (
-        <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-900">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-900">
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-indigo-600" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-indigo-600" />
             {statusBanner}
           </span>
-          <button type="button" className="font-semibold underline" onClick={() => setStatusBanner(null)}>
+          <button type="button" className="shrink-0 font-semibold underline" onClick={() => setStatusBanner(null)}>
             Dismiss
           </button>
         </div>
       )}
 
       {/* KPI Row */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription>Active Students</CardDescription>
@@ -360,7 +370,21 @@ export function AdminDashboard() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
+                <div className="space-y-2.5 md:hidden">
+                  {data.class_summaries.map((cls) => (
+                    <div key={cls.id} className="flex items-center justify-between rounded-xl border bg-slate-50/70 p-3">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{cls.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {cls.room_number} • {cls.class_teacher}
+                        </p>
+                      </div>
+                      <Badge variant="secondary">{cls.student_count}</Badge>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b text-xs uppercase text-slate-500">
@@ -450,7 +474,47 @@ export function AdminDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className="space-y-2.5 md:hidden">
+                {data.recent_fee_transactions.map((tx) => (
+                  <div key={tx.id} className="rounded-xl border bg-slate-50/70 p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{tx.student_name ?? "Student"}</p>
+                        <p className="text-slate-600">{tx.fee_head}</p>
+                      </div>
+                      <span className="text-sm font-bold text-slate-900">{formatINR(tx.amount_inr)}</span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between">
+                      <Badge
+                        variant={tx.transaction_type === "payment" ? "success" : "secondary"}
+                        className="capitalize"
+                      >
+                        {tx.transaction_type}
+                      </Badge>
+                      {tx.transaction_type === "payment" ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8"
+                          onClick={() =>
+                            void downloadPdf(
+                              `/fees/receipts/${tx.id}/pdf`,
+                              `receipt-${tx.receipt_number ?? tx.id}.pdf`,
+                            )
+                          }
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Receipt PDF
+                        </Button>
+                      ) : (
+                        <span className="text-slate-400">Demand Raised</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b text-xs uppercase text-slate-500">
@@ -625,7 +689,39 @@ export function AdminDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className="space-y-2.5 md:hidden">
+                {studentBalances.map((s) => (
+                  <div key={s.student_id} className="rounded-xl border bg-slate-50/70 p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{s.full_name}</p>
+                        <p className="text-slate-500">
+                          {s.class_name} • {s.admission_number}
+                        </p>
+                      </div>
+                      <Badge variant={s.summary.pending_balance_inr === 0 ? "success" : "warning"}>
+                        {s.summary.pending_balance_inr === 0 ? "Cleared" : "Due"}
+                      </Badge>
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2 rounded-lg bg-white p-2 text-center">
+                      <div>
+                        <p className="text-[10px] text-slate-400">Billed</p>
+                        <p className="font-semibold">{formatINR(s.summary.total_charged_inr)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-slate-400">Paid</p>
+                        <p className="font-semibold text-emerald-700">{formatINR(s.summary.total_paid_inr)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-slate-400">Pending</p>
+                        <p className="font-bold text-slate-900">{formatINR(s.summary.pending_balance_inr)}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b text-xs uppercase text-slate-500">
@@ -729,7 +825,37 @@ export function AdminDashboard() {
               <CardDescription>All processed salary payouts across faculty</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              <div className="space-y-2.5 md:hidden">
+                {payrollRecords.map((pr) => (
+                  <div key={pr.id} className="rounded-xl border bg-slate-50/70 p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">{pr.teacher_name ?? "Teacher"}</p>
+                        <p className="text-slate-500">
+                          {formatMonthYear(pr.pay_month, pr.pay_year)} • {pr.payslip_number}
+                        </p>
+                      </div>
+                      <span className="text-sm font-bold text-emerald-700">{formatINR(pr.net_pay_inr)}</span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-slate-500">Gross {formatINR(pr.gross_pay_inr)}</span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8"
+                        onClick={() =>
+                          void downloadPdf(`/payroll/payslips/${pr.id}/pdf`, `payslip-${pr.payslip_number}.pdf`)
+                        }
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Payslip PDF
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b text-xs uppercase text-slate-500">
@@ -924,36 +1050,99 @@ export function AdminDashboard() {
 
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle>School User Directory</CardTitle>
-              <CardDescription>Provisioned admins, faculty, parents, and students</CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>School User Directory</CardTitle>
+                  <CardDescription>Provisioned admins, faculty, parents, and students</CardDescription>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {["all", "admin", "teacher", "parent", "student"].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setDirectoryRoleFilter(r)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize",
+                        directoryRoleFilter === r
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "bg-white text-slate-600",
+                      )}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="relative mt-2">
+                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400 md:top-2.5" />
+                <Input
+                  value={directoryQuery}
+                  onChange={(e) => setDirectoryQuery(e.target.value)}
+                  placeholder="Search by name, email, or code..."
+                  className="pl-9"
+                />
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b text-xs uppercase text-slate-500">
-                      <th className="py-2 pr-4">Name</th>
-                      <th className="py-2 pr-4">Role</th>
-                      <th className="py-2 pr-4">Email</th>
-                      <th className="py-2">ID / Admission #</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {directory.map((u) => (
-                      <tr key={u.id}>
-                        <td className="py-2.5 pr-4 font-medium text-slate-900">{u.full_name}</td>
-                        <td className="py-2.5 pr-4">
-                          <Badge variant="outline" className="capitalize">
+              {(() => {
+                const filteredDir = directory.filter((u) => {
+                  if (directoryRoleFilter !== "all" && u.role !== directoryRoleFilter) return false;
+                  const q = directoryQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    u.full_name.toLowerCase().includes(q) ||
+                    u.email.toLowerCase().includes(q) ||
+                    (u.code_or_admission ?? "").toLowerCase().includes(q)
+                  );
+                });
+                return (
+                  <>
+                    <div className="space-y-2 md:hidden">
+                      {filteredDir.map((u) => (
+                        <div key={u.id} className="flex items-center justify-between rounded-xl border bg-slate-50/70 p-3 text-xs">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">{u.full_name}</p>
+                            <p className="truncate text-slate-500">{u.email}</p>
+                            {u.code_or_admission && (
+                              <p className="font-mono text-[11px] text-slate-400">{u.code_or_admission}</p>
+                            )}
+                          </div>
+                          <Badge variant="outline" className="shrink-0 capitalize">
                             {u.role}
                           </Badge>
-                        </td>
-                        <td className="py-2.5 pr-4 text-xs text-slate-600">{u.email}</td>
-                        <td className="py-2.5 font-mono text-xs text-slate-500">{u.code_or_admission ?? "-"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="hidden overflow-x-auto md:block">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr className="border-b text-xs uppercase text-slate-500">
+                            <th className="py-2 pr-4">Name</th>
+                            <th className="py-2 pr-4">Role</th>
+                            <th className="py-2 pr-4">Email</th>
+                            <th className="py-2">ID / Admission #</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {filteredDir.map((u) => (
+                            <tr key={u.id}>
+                              <td className="py-2.5 pr-4 font-medium text-slate-900">{u.full_name}</td>
+                              <td className="py-2.5 pr-4">
+                                <Badge variant="outline" className="capitalize">
+                                  {u.role}
+                                </Badge>
+                              </td>
+                              <td className="py-2.5 pr-4 text-xs text-slate-600">{u.email}</td>
+                              <td className="py-2.5 font-mono text-xs text-slate-500">{u.code_or_admission ?? "-"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                );
+              })()}
             </CardContent>
           </Card>
         </div>

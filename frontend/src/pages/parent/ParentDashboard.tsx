@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   BellRing,
   CalendarCheck,
@@ -38,11 +39,31 @@ import type {
   TimetableSlotItem,
 } from "@/types/educore";
 
+type ParentTab = "overview" | "performance" | "fees" | "timetable";
+
+const VALID_PARENT_TABS: ParentTab[] = ["overview", "performance", "fees", "timetable"];
+
 export function ParentDashboard() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<ParentDashboardResponse | null>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const rawTab = searchParams.get("tab") as ParentTab | null;
+  const activeTab: ParentTab = rawTab && VALID_PARENT_TABS.includes(rawTab) ? rawTab : "overview";
+
+  const setActiveTab = useCallback(
+    (tab: ParentTab) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === "overview") next.delete("tab");
+        else next.set("tab", tab);
+        return next;
+      });
+    },
+    [setSearchParams],
+  );
 
   const [analysisByStudent, setAnalysisByStudent] = useState<Record<string, ParentTrajectoryAnalysis>>({});
   const [analyzing, setAnalyzing] = useState(false);
@@ -204,14 +225,14 @@ export function ParentDashboard() {
       )}
 
       {/* Child Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4 shadow-sm">
+      <div className="flex flex-col gap-3 rounded-xl border bg-white p-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-4">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-400">Linked Children</p>
+          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Linked Children</p>
           <p className="text-sm font-semibold text-slate-900">
-            Viewing academic &amp; fee records for {activeChild.full_name}
+            Viewing records for {activeChild.full_name}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-scrollbar touch-scroll flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0">
           {data.children.map((child) => {
             const selected = child.student_id === activeChild.student_id;
             return (
@@ -220,7 +241,7 @@ export function ParentDashboard() {
                 type="button"
                 onClick={() => setSelectedStudentId(child.student_id)}
                 className={cn(
-                  "rounded-lg border px-3.5 py-2 text-left text-xs transition-all",
+                  "shrink-0 rounded-lg border px-3.5 py-2 text-left text-xs transition-all active:scale-95",
                   selected
                     ? "border-primary bg-primary text-primary-foreground shadow-sm"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100",
@@ -236,6 +257,7 @@ export function ParentDashboard() {
           <Button
             size="sm"
             variant="outline"
+            className="shrink-0"
             onClick={() =>
               void downloadPdf(
                 `/academics/students/${activeChild.student_id}/report-card/pdf`,
@@ -244,67 +266,156 @@ export function ParentDashboard() {
             }
           >
             <Download className="h-3.5 w-3.5" />
-            Report Card PDF
+            Report Card
           </Button>
         </div>
       </div>
 
-      {/* Top Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardDescription>Attendance Percentage</CardDescription>
-            <CalendarCheck className="h-4 w-4 text-emerald-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-slate-900">{activeChild.attendance.percentage}%</div>
-            <p className="mt-1 text-xs text-slate-500">
-              {activeChild.attendance.present_days} present, {activeChild.attendance.late_days} late,{" "}
-              {activeChild.attendance.absent_days} absent ({activeChild.attendance.total_days} days)
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardDescription>Fee Paid (AY 2025-26)</CardDescription>
-            <CreditCard className="h-4 w-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-slate-900">
-              {formatINR(activeChild.fee_summary.total_paid_inr)}
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Out of {formatINR(activeChild.fee_summary.total_charged_inr)} total billed
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardDescription>Pending Fee Balance</CardDescription>
-            <Receipt className="h-4 w-4 text-amber-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <span className="text-3xl font-bold text-slate-900">
-                {formatINR(activeChild.fee_summary.pending_balance_inr)}
-              </span>
-              <Badge variant={activeChild.fee_summary.pending_balance_inr === 0 ? "success" : "warning"}>
-                {activeChild.fee_summary.pending_balance_inr === 0 ? "Cleared" : "Due"}
-              </Badge>
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              {activeChild.fee_summary.last_receipt_number
-                ? `Last Receipt: ${activeChild.fee_summary.last_receipt_number}`
-                : "No receipts issued yet"}
-            </p>
-          </CardContent>
-        </Card>
+      {/* Desktop Section Tabs (Mobile uses iOS Bottom Tab Bar) */}
+      <div className="hidden md:flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: "overview" as ParentTab, label: "Overview & Summary" },
+            { id: "performance" as ParentTab, label: "Performance & AI Insights" },
+            { id: "fees" as ParentTab, label: "Fees & Receipts" },
+            { id: "timetable" as ParentTab, label: "Timetable & Teacher Chat" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+                activeTab === tab.id
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <Badge variant="outline">{activeChild.class_name}</Badge>
       </div>
 
+      {activeTab === "overview" && (
+        <>
+          {/* Top Summary Cards */}
+          <div className="grid gap-3.5 sm:grid-cols-3">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardDescription>Attendance Percentage</CardDescription>
+                <CalendarCheck className="h-4 w-4 text-emerald-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-slate-900">{activeChild.attendance.percentage}%</div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {activeChild.attendance.present_days} present, {activeChild.attendance.late_days} late,{" "}
+                  {activeChild.attendance.absent_days} absent ({activeChild.attendance.total_days} days)
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardDescription>Fee Paid (AY 2025-26)</CardDescription>
+                <CreditCard className="h-4 w-4 text-primary" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold text-slate-900">
+                  {formatINR(activeChild.fee_summary.total_paid_inr)}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Out of {formatINR(activeChild.fee_summary.total_charged_inr)} total billed
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardDescription>Pending Fee Balance</CardDescription>
+                <Receipt className="h-4 w-4 text-amber-600" />
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-2">
+                  <span className="text-3xl font-bold text-slate-900">
+                    {formatINR(activeChild.fee_summary.pending_balance_inr)}
+                  </span>
+                  <Badge variant={activeChild.fee_summary.pending_balance_inr === 0 ? "success" : "warning"}>
+                    {activeChild.fee_summary.pending_balance_inr === 0 ? "Cleared" : "Due"}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  {activeChild.fee_summary.last_receipt_number
+                    ? `Last Receipt: ${activeChild.fee_summary.last_receipt_number}`
+                    : "No receipts issued yet"}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Interactive Quick Action Cards */}
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card className="border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Gemini 2.5 Flash</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  Academic Trajectory &amp; Charts
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  Review subject-wise scores and get an AI-generated home study plan for {activeChild.full_name}.
+                </p>
+                <Button size="sm" onClick={() => setActiveTab("performance")}>
+                  View Performance &amp; AI
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Immutable Ledger</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Receipt className="h-4 w-4 text-emerald-600" />
+                  Fee Ledger &amp; PDF Receipts
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  View {activeChild.recent_fee_transactions.length} fee entries and download official PDF receipts.
+                </p>
+                <Button size="sm" variant="outline" onClick={() => setActiveTab("fees")}>
+                  Open Fee Ledger
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-amber-100 bg-gradient-to-br from-white to-amber-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Schedule &amp; Faculty</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <MessageSquare className="h-4 w-4 text-amber-600" />
+                  Timetable &amp; Teacher Chat
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  Check today&apos;s periods or send a direct message to {activeChild.full_name}&apos;s teachers.
+                </p>
+                <Button size="sm" variant="secondary" onClick={() => setActiveTab("timetable")}>
+                  Open Timetable &amp; Chat
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
+
       {/* Performance Chart + AI Trajectory Analyzer */}
-      <div className="grid gap-6 lg:grid-cols-5">
+      {activeTab === "performance" && (
+        <div className="grid gap-6 lg:grid-cols-5">
         <Card id="performance" className="lg:col-span-3">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -419,19 +530,61 @@ export function ParentDashboard() {
             )}
           </CardContent>
         </Card>
-      </div>
+        </div>
+      )}
 
       {/* Fee Ledger History */}
-      <Card id="fees">
-        <CardHeader>
-          <CardTitle>Fee Ledger History</CardTitle>
-          <CardDescription>
-            Immutable fee demands &amp; receipts for {activeChild.full_name}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+      {activeTab === "fees" && (
+        <Card id="fees">
+          <CardHeader>
+            <CardTitle>Fee Ledger History</CardTitle>
+            <CardDescription>
+              Immutable fee demands &amp; receipts for {activeChild.full_name}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {/* Mobile stacked fee cards */}
+            <div className="space-y-2.5 md:hidden">
+              {activeChild.recent_fee_transactions.map((tx) => (
+                <div key={tx.id} className="rounded-xl border bg-white p-3.5 shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-slate-900">{tx.fee_head}</p>
+                      <p className="text-xs text-slate-500">
+                        {tx.billing_period ?? "-"} • {tx.receipt_number ?? "Fee Charge"}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={tx.transaction_type === "payment" ? "success" : "secondary"}
+                      className="capitalize shrink-0"
+                    >
+                      {tx.transaction_type}
+                    </Badge>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between border-t pt-2">
+                    <span className="text-base font-bold text-slate-900">{formatINR(tx.amount_inr)}</span>
+                    {tx.transaction_type === "payment" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void downloadPdf(
+                            `/fees/receipts/${tx.id}/pdf`,
+                            `receipt-${tx.receipt_number ?? tx.id}.pdf`,
+                          )
+                        }
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        PDF Receipt
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b text-xs uppercase text-slate-500">
                   <th className="py-2 pr-4">Description</th>
@@ -485,11 +638,13 @@ export function ParentDashboard() {
               </tbody>
             </table>
           </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Weekly Timetable & Teacher Messaging */}
-      <div className="grid gap-6 lg:grid-cols-5">
+      {activeTab === "timetable" && (
+        <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
@@ -516,7 +671,7 @@ export function ParentDashboard() {
               <select
                 value={activeRecipientId}
                 onChange={(e) => setRecipientId(e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-white px-3 text-xs"
+                className="h-10 w-full rounded-md border border-input bg-white px-3 text-base md:h-9 md:text-xs"
               >
                 {childContacts.map((c) => (
                   <option key={c.recipient_id} value={c.recipient_id}>
@@ -559,7 +714,8 @@ export function ParentDashboard() {
             </div>
           </CardContent>
         </Card>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -26,5 +26,33 @@
 
   * {
     @apply border-border;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  html,
+  body {
+    overscroll-behavior-y: contain;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Prevent iOS Safari forced page-zoom when focusing inputs/selects/textareas */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.touch-scroll {
+  -webkit-overflow-scrolling: touch;
 }
