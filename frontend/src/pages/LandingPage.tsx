@@ -8,6 +8,7 @@ import {
   Building2,
   Camera,
   CheckCircle2,
+  ChevronDown,
   Cpu,
   CreditCard,
   GraduationCap,
@@ -19,6 +20,7 @@ import {
   Smartphone,
   Sparkles,
   Users,
+  XCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -282,11 +284,11 @@ export function LandingPage() {
   const [autoCycle, setAutoCycle] = useState(true);
   const [launchingRole, setLaunchingRole] = useState<UserRole | null>(null);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [heroScrollY, setHeroScrollY] = useState(0);
+  const [showMobileDock, setShowMobileDock] = useState(false);
 
   const activeDemo = DEMO_SHOWCASES.find((d) => d.id === activeDemoId) ?? DEMO_SHOWCASES[0];
 
-  // Smooth scroll progress & hero 3D perspective scrub
+  // Smooth scroll progress & mobile sticky CTA trigger
   useEffect(() => {
     let raf = 0;
     const onScroll = () => {
@@ -295,7 +297,7 @@ export function LandingPage() {
         const y = window.scrollY;
         const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1);
         setScrollProgress(Math.min(Math.max(y / maxScroll, 0), 1));
-        setHeroScrollY(Math.min(y, 500));
+        setShowMobileDock(y > 320);
       });
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -331,11 +333,6 @@ export function LandingPage() {
     }
     navigate("/login");
   };
-
-  // Apple-style 3D tilt-to-flat scrub as visitor scrolls through hero
-  const tiltProgress = Math.min(heroScrollY / 320, 1);
-  const heroRotateX = (1 - tiltProgress) * 7;
-  const heroScale = 0.96 + tiltProgress * 0.04;
 
   return (
     <div className="min-h-[100dvh] bg-[#050507] text-zinc-100 selection:bg-blue-500/30">
@@ -407,11 +404,16 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* HERO SECTION (Apple iPhone Pro Obsidian Aesthetic + Choreography + 3D Scroll Scrub) */}
-      <section id="top" className="relative overflow-hidden px-4 pb-16 pt-14 sm:px-6 sm:pt-20 md:pb-24">
+      {/* HERO SECTION (Pure Monumental Apple Typography + Interactive Telemetry Dock) */}
+      <section id="top" className="relative overflow-hidden px-4 pb-16 pt-16 sm:px-6 sm:pt-24 md:pb-24">
+        {/* Subtle architectural dot matrix & breathing aurora spotlight */}
         <div
           aria-hidden="true"
-          className="animate-glow-breathe pointer-events-none absolute left-1/2 top-0 h-[540px] w-[920px] rounded-full bg-gradient-to-b from-blue-600/25 via-indigo-600/12 to-transparent blur-3xl"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_30%,#000_60%,transparent_100%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="animate-glow-breathe pointer-events-none absolute left-1/2 top-0 h-[560px] w-[960px] rounded-full bg-gradient-to-b from-blue-600/25 via-indigo-600/12 to-transparent blur-3xl"
         />
 
         <div className="relative mx-auto max-w-5xl text-center">
@@ -424,8 +426,8 @@ export function LandingPage() {
           </div>
 
           <h1
-            style={{ animationDelay: "140ms" }}
-            className="animate-apple-fade-up mx-auto mt-6 max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-[4.5rem] lg:leading-[1.04]"
+            style={{ animationDelay: "130ms" }}
+            className="animate-apple-fade-up mx-auto mt-7 max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:text-[4.8rem] lg:leading-[1.03]"
           >
             School Intelligence.{" "}
             <span className="animate-gradient-text bg-gradient-to-r from-blue-400 via-indigo-300 to-emerald-300 bg-clip-text text-transparent">
@@ -434,82 +436,96 @@ export function LandingPage() {
           </h1>
 
           <p
-            style={{ animationDelay: "240ms" }}
-            className="animate-apple-fade-up mx-auto mt-5 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-lg"
+            style={{ animationDelay: "220ms" }}
+            className="animate-apple-fade-up mx-auto mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-xl"
           >
             One multi-tenant ERP &amp; scoped AI-Native LMS unifying Principals, Teachers, Parents, and Students—with
             immutable ledgers, Google OR-Tools scheduling, and native iOS PWA speed.
           </p>
 
           <div
-            style={{ animationDelay: "340ms" }}
-            className="animate-apple-fade-up mt-8 flex flex-wrap items-center justify-center gap-3"
+            style={{ animationDelay: "310ms" }}
+            className="animate-apple-fade-up mt-9 flex flex-wrap items-center justify-center gap-3.5"
           >
             <button
               type="button"
               onClick={() => void handleOpenRole("admin")}
-              className="group inline-flex h-11 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-zinc-950 shadow-lg transition hover:bg-zinc-200 active:scale-95"
+              className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-zinc-950 shadow-[0_0_40px_rgba(255,255,255,0.2)] transition hover:bg-zinc-200 active:scale-95"
             >
               {IS_DEMO_SWITCH_ENABLED ? "Launch Interactive Demo" : "Sign In to Campus"}
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </button>
             <a
               href="#demos"
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 text-sm font-medium text-white backdrop-blur-md transition hover:bg-white/10 active:scale-95"
+              className="inline-flex h-12 items-center gap-2 rounded-full border border-white/20 bg-white/5 px-7 text-sm font-medium text-white backdrop-blur-md transition hover:border-white/35 hover:bg-white/10 active:scale-95"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              Watch Live Product GIFs
+              Watch Cursor Demos
             </a>
           </div>
 
-          {/* Hero Titanium Device Showcase with 3D Scroll Scrub & Floating Spec Pills */}
+          {/* Interactive Apple-Grade Telemetry Bento Dock (replaces duplicate top GIF) */}
           <div
-            style={{ animationDelay: "440ms", perspective: "1400px" }}
-            className="animate-apple-fade-up relative mt-14"
+            style={{ animationDelay: "420ms" }}
+            className="animate-apple-fade-up mx-auto mt-14 grid max-w-4xl grid-cols-2 gap-3 text-left sm:gap-4 lg:grid-cols-4"
           >
-            {/* Floating ambient feature badges on desktop */}
-            <div className="animate-float-slow pointer-events-none absolute -left-4 top-16 z-20 hidden rounded-2xl border border-white/15 bg-zinc-900/90 px-3.5 py-2 text-left text-xs shadow-xl backdrop-blur-md lg:block">
-              <p className="font-semibold text-emerald-400">0 Timetable Conflicts</p>
-              <p className="text-[11px] text-zinc-400">Google OR-Tools CP-SAT</p>
-            </div>
-            <div className="animate-float-delayed pointer-events-none absolute -right-4 bottom-16 z-20 hidden rounded-2xl border border-white/15 bg-zinc-900/90 px-3.5 py-2 text-left text-xs shadow-xl backdrop-blur-md lg:block">
-              <p className="font-semibold text-blue-400">Scoped pgvector RAG</p>
-              <p className="text-[11px] text-zinc-400">school + class + subject lock</p>
-            </div>
-
-            <div
-              style={{
-                transform: `rotateX(${heroRotateX}deg) scale(${heroScale})`,
-                transition: "transform 120ms ease-out",
-              }}
-              className="mx-auto max-w-5xl rounded-[24px] border border-white/15 bg-gradient-to-b from-zinc-800/80 to-zinc-950/90 p-2 shadow-[0_32px_100px_rgba(37,99,235,0.24)] sm:p-3"
-            >
-              <div className="flex items-center justify-between rounded-t-2xl border-b border-white/10 bg-zinc-900/90 px-4 py-2.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
-                  <span className="h-2.5 w-2.5 rounded-full bg-zinc-600" />
-                </div>
-                <span className="rounded-md bg-white/5 px-3 py-0.5 font-mono text-[11px] text-zinc-400">
-                  educore.kendralabs.in — Live Interactive Capture
-                </span>
-                <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                  </span>
-                  Live
-                </span>
-              </div>
-              <div className="overflow-hidden rounded-b-2xl bg-zinc-950">
-                <img
-                  src={`${BASE}demos/admin-analytics.gif`}
-                  alt="EduCore live cursor walkthrough of admin charts, trust view, and dark mode"
-                  className="w-full object-cover"
-                />
-              </div>
-            </div>
+            {[
+              {
+                label: "OR-Tools Solver",
+                value: <CountUp to={0} />,
+                suffix: " Conflicts",
+                detail: "Conflict-free weekly scheduling",
+                accent: "text-emerald-400",
+                href: "#architecture",
+              },
+              {
+                label: "Scoped pgvector",
+                value: <CountUp to={768} suffix="-dim" />,
+                suffix: "",
+                detail: "Class & subject isolated AI",
+                accent: "text-blue-400",
+                href: "#demos",
+              },
+              {
+                label: "Role Workspaces",
+                value: <CountUp to={4} />,
+                suffix: " Portals",
+                detail: "Admin, Teacher, Parent, Student",
+                accent: "text-indigo-300",
+                href: "#roles",
+              },
+              {
+                label: "Mobile Native",
+                value: "iOS",
+                suffix: " PWA",
+                detail: "Safari safe-area & Light/Dark UI",
+                accent: "text-zinc-100",
+                href: "#demos",
+              },
+            ].map((stat) => (
+              <a key={stat.label} href={stat.href} className="group block">
+                <SpotlightCard className="h-full rounded-2xl border border-white/10 bg-zinc-950/85 p-4 backdrop-blur-md transition-all duration-300 group-hover:-translate-y-1 group-hover:border-white/25">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                    {stat.label}
+                  </p>
+                  <p className={cn("mt-1.5 text-2xl font-semibold tracking-tight", stat.accent)}>
+                    {stat.value}
+                    <span className="text-sm font-medium text-zinc-300">{stat.suffix}</span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-zinc-400">{stat.detail}</p>
+                </SpotlightCard>
+              </a>
+            ))}
           </div>
+
+          <a
+            href="#demos"
+            aria-label="Scroll to interactive walkthroughs"
+            className="animate-float-slow mt-12 inline-flex flex-col items-center gap-1 text-[11px] font-medium text-zinc-500 transition-colors hover:text-zinc-300"
+          >
+            <span>Scroll to see live product demos</span>
+            <ChevronDown className="h-4 w-4" />
+          </a>
         </div>
       </section>
 
@@ -816,6 +832,64 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* WHY SCHOOLS SWITCH TO EDUCORE (COMPARISON SECTION) */}
+      <section className="border-t border-zinc-200 bg-[#f5f5f7] px-4 py-20 text-zinc-950 sm:px-6 md:py-24">
+        <div className="mx-auto max-w-5xl">
+          <Reveal className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-600">
+              Why Schools Switch
+            </p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">
+              Built to replace fragmented campus tools.
+            </h2>
+          </Reveal>
+
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            <Reveal delayMs={60}>
+              <div className="h-full rounded-3xl border border-zinc-200 bg-white p-7">
+                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Legacy Spreadsheets &amp; Generic ERPs
+                </p>
+                <ul className="mt-5 space-y-3.5 text-sm text-zinc-600">
+                  {[
+                    "Manual timetable scheduling taking days with teacher overlaps",
+                    "Mutable Excel fee sheets prone to silent overwrites",
+                    "Generic chatbots giving off-syllabus answers to students",
+                    "Desktop-only portals unusable on parents' phones",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Reveal>
+
+            <Reveal delayMs={140}>
+              <div className="h-full rounded-3xl border border-blue-600/20 bg-zinc-950 p-7 text-white shadow-xl">
+                <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">
+                  EduCore by Kendra Labs
+                </p>
+                <ul className="mt-5 space-y-3.5 text-sm text-zinc-200">
+                  {[
+                    "Google OR-Tools generates zero-conflict schedules in seconds",
+                    "Append-only fee, payroll & audit ledgers with official PDFs",
+                    "pgvector AI Tutor & Quizzes locked to each class and subject",
+                    "iOS Safari PWA with Light/Dark mode & instant parent alerts",
+                  ].map((item) => (
+                    <li key={item} className="flex items-start gap-2.5">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Reveal>
+          </div>
+        </div>
+      </section>
+
       {/* FOUNDERS & COMPANY SECTION (#founders) */}
       <section id="founders" className="border-t border-white/10 bg-[#050507] px-4 py-20 text-white sm:px-6 md:py-28">
         <div className="mx-auto max-w-5xl">
@@ -900,7 +974,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-white/10 bg-black px-4 py-8 text-xs text-zinc-500 sm:px-6">
+      <footer className="border-t border-white/10 bg-black px-4 py-8 pb-24 text-xs text-zinc-500 sm:px-6 md:pb-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
           <p>
             © {new Date().getFullYear()} <strong className="text-zinc-300">Kendra Labs</strong> — Founded by Manish
@@ -919,6 +993,27 @@ export function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* Mobile Sticky Bottom CTA Dock (appears on scroll on mobile) */}
+      <div
+        className={cn(
+          "fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 flex items-center justify-between gap-3 rounded-2xl border border-white/15 bg-zinc-900/90 px-4 py-2.5 shadow-2xl backdrop-blur-xl transition-all duration-300 md:hidden",
+          showMobileDock ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0",
+        )}
+      >
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold text-white">EduCore by Kendra Labs</p>
+          <p className="truncate text-[10px] text-zinc-400">4 Roles • AI LMS • ERP</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleOpenRole("admin")}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-zinc-950 active:scale-95"
+        >
+          {IS_DEMO_SWITCH_ENABLED ? "Try Live" : "Sign In"}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
   );
 }
