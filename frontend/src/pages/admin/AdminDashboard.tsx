@@ -1,0 +1,963 @@
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  BellRing,
+  Building2,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  Download,
+  IndianRupee,
+  Play,
+  PlusCircle,
+  Receipt,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+
+import { TimetableGrid } from "@/components/TimetableGrid";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { apiRequest, downloadPdf } from "@/lib/api";
+import { cn, formatINR, formatMonthYear } from "@/lib/utils";
+import type {
+  AdminDashboardResponse,
+  DirectoryUserRow,
+  FeePaymentMode,
+  FeeTxType,
+  PayrollRecordItem,
+  StudentFeeBalanceRow,
+  TimetableGenerateResponse,
+  TimetableSlotItem,
+} from "@/types/educore";
+
+type AdminTab = "overview" | "fees" | "payroll" | "timetable" | "directory";
+
+export function AdminDashboard() {
+  const [data, setData] = useState<AdminDashboardResponse | null>(null);
+  const [studentBalances, setStudentBalances] = useState<StudentFeeBalanceRow[]>([]);
+  const [payrollRecords, setPayrollRecords] = useState<PayrollRecordItem[]>([]);
+  const [directory, setDirectory] = useState<DirectoryUserRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+
+  // Record Fee Transaction Form
+  const [feeStudentId, setFeeStudentId] = useState("");
+  const [feeTxType, setFeeTxType] = useState<FeeTxType>("payment");
+  const [feeAmount, setFeeAmount] = useState("5000");
+  const [feeHead, setFeeHead] = useState("Quarterly Tuition Fee");
+  const [feePeriod, setFeePeriod] = useState("Q2 (Jul-Sep 2025)");
+  const [feeMode, setFeeMode] = useState<FeePaymentMode>("upi");
+  const [feeRef, setFeeRef] = useState("");
+  const [savingFee, setSavingFee] = useState(false);
+
+  // Payroll Run Form
+  const [payMonth, setPayMonth] = useState(10);
+  const [payYear, setPayYear] = useState(2025);
+  const [workingDays, setWorkingDays] = useState(26);
+  const [runningPayroll, setRunningPayroll] = useState(false);
+
+  // Add Class Form
+  const [newGrade, setNewGrade] = useState(8);
+  const [newSection, setNewSection] = useState("A");
+  const [newRoom, setNewRoom] = useState("Block A - 102");
+  const [creatingClass, setCreatingClass] = useState(false);
+
+  // Timetable (OR-Tools) state
+  const [timetableSlots, setTimetableSlots] = useState<TimetableSlotItem[]>([]);
+  const [ttDays, setTtDays] = useState(5);
+  const [ttPeriods, setTtPeriods] = useState(6);
+  const [ttDefaultPerSub, setTtDefaultPerSub] = useState(4);
+  const [ttClassFilter, setTtClassFilter] = useState("all");
+  const [generatingTt, setGeneratingTt] = useState(false);
+  const [ttResult, setTtResult] = useState<TimetableGenerateResponse | null>(null);
+  const [sendingReminders, setSendingReminders] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [dash, balances, payroll, dir, tt] = await Promise.all([
+        apiRequest<AdminDashboardResponse>("/schools/admin-dashboard"),
+        apiRequest<StudentFeeBalanceRow[]>("/fees/students"),
+        apiRequest<PayrollRecordItem[]>("/payroll/records"),
+        apiRequest<DirectoryUserRow[]>("/schools/directory"),
+        apiRequest<TimetableSlotItem[]>("/schools/timetable"),
+      ]);
+      setData(dash);
+      setStudentBalances(balances);
+      setPayrollRecords(payroll);
+      setDirectory(dir);
+      setTimetableSlots(tt);
+      if (balances.length > 0) {
+        setFeeStudentId((prev) => prev || balances[0].student_id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load admin dashboard");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const handleLeaveDecision = async (leaveId: string, decision: "approved" | "rejected") => {
+    try {
+      await apiRequest(`/payroll/leaves/${leaveId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: decision }),
+      });
+      setStatusBanner(`Leave request ${decision}.`);
+      await loadAll();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to update leave request");
+    }
+  };
+
+  const handleRecordFee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feeStudentId) return;
+    setSavingFee(true);
+    try {
+      const created = await apiRequest<{ receipt_number?: string | null; amount_inr: number }>(
+        "/fees/transactions",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            student_id: feeStudentId,
+            transaction_type: feeTxType,
+            amount_inr: Number(feeAmount),
+            fee_head: feeHead,
+            billing_period: feePeriod || null,
+            payment_mode: feeTxType === "payment" ? feeMode : null,
+            reference_id: feeRef || null,
+          }),
+        },
+      );
+      setFeeRef("");
+      setStatusBanner(
+        created.receipt_number
+          ? `Recorded payment of ${formatINR(created.amount_inr)} (Receipt: ${created.receipt_number}).`
+          : `Recorded ${feeTxType} entry of ${formatINR(created.amount_inr)} on immutable ledger.`,
+      );
+      await loadAll();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to record fee transaction");
+    } finally {
+      setSavingFee(false);
+    }
+  };
+
+  const handleRunPayroll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRunningPayroll(true);
+    try {
+      const created = await apiRequest<PayrollRecordItem[]>("/payroll/run", {
+        method: "POST",
+        body: JSON.stringify({
+          pay_month: Number(payMonth),
+          pay_year: Number(payYear),
+          working_days: Number(workingDays),
+        }),
+      });
+      setStatusBanner(
+        `Processed payroll for ${created.length} teacher(s) for ${formatMonthYear(payMonth, payYear)}.`,
+      );
+      await loadAll();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to run payroll");
+    } finally {
+      setRunningPayroll(false);
+    }
+  };
+
+  const handleCreateClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreatingClass(true);
+    try {
+      const created = await apiRequest<{ name: string }>("/schools/classes", {
+        method: "POST",
+        body: JSON.stringify({
+          grade_level: Number(newGrade),
+          section: newSection.trim().toUpperCase(),
+          room_number: newRoom.trim() || null,
+        }),
+      });
+      setStatusBanner(`Created new class section: ${created.name}.`);
+      await loadAll();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to create class");
+    } finally {
+      setCreatingClass(false);
+    }
+  };
+
+  const handleSendFeeReminders = async () => {
+    setSendingReminders(true);
+    try {
+      const res = await apiRequest<{
+        students_with_dues: number;
+        notifications_dispatched: number;
+        total_pending_inr: number;
+      }>("/fees/reminders/send", { method: "POST" });
+      setStatusBanner(
+        `Sent ${res.notifications_dispatched} fee reminder notification(s) across ${res.students_with_dues} student(s) owing ${formatINR(res.total_pending_inr)}.`,
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to dispatch fee reminders");
+    } finally {
+      setSendingReminders(false);
+    }
+  };
+
+  const handleGenerateTimetable = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGeneratingTt(true);
+    try {
+      const res = await apiRequest<TimetableGenerateResponse>("/schools/timetable/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          days_per_week: Number(ttDays),
+          periods_per_day: Number(ttPeriods),
+          default_periods_per_subject: Number(ttDefaultPerSub),
+        }),
+      });
+      setTtResult(res);
+      setStatusBanner(
+        `${res.solver} found an ${res.status} schedule: ${res.total_slots_scheduled} slots, 0 teacher conflicts, 0 class conflicts.`,
+      );
+      await loadAll();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Timetable solver failed");
+    } finally {
+      setGeneratingTt(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="text-sm text-slate-500">Loading school administration overview...</div>;
+  }
+  if (error || !data) {
+    return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>;
+  }
+
+  const { kpis } = data;
+  const collectionPct =
+    kpis.fee_billed_inr > 0 ? Math.round((kpis.fee_collected_inr / kpis.fee_billed_inr) * 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Admin Section Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: "overview" as AdminTab, label: "Overview & Approvals" },
+            { id: "fees" as AdminTab, label: "Fee Ledger & Receipts" },
+            { id: "payroll" as AdminTab, label: "Monthly Payroll" },
+            { id: "timetable" as AdminTab, label: "Timetable (OR-Tools)" },
+            { id: "directory" as AdminTab, label: "Classes & Directory" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+                activeTab === tab.id
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <Badge variant="outline">{data.school.code}</Badge>
+      </div>
+
+      {statusBanner && (
+        <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-900">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-indigo-600" />
+            {statusBanner}
+          </span>
+          <button type="button" className="font-semibold underline" onClick={() => setStatusBanner(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* KPI Row */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription>Active Students</CardDescription>
+            <Users className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">{kpis.total_students}</div>
+            <p className="mt-1 text-xs text-slate-500">
+              Across {kpis.total_classes} active sections • {kpis.attendance_rate_pct}% attendance
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription>Teaching Faculty</CardDescription>
+            <UserCheck className="h-4 w-4 text-emerald-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">{kpis.total_teachers}</div>
+            <p className="mt-1 text-xs text-slate-500">Active payroll &amp; class assignments</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription>Fee Collection (Ledger)</CardDescription>
+            <IndianRupee className="h-4 w-4 text-indigo-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">{formatINR(kpis.fee_collected_inr)}</div>
+            <p className="mt-1 text-xs text-slate-500">
+              {collectionPct}% of {formatINR(kpis.fee_billed_inr)} billed • Pending{" "}
+              <span className="font-medium text-amber-700">{formatINR(kpis.fee_pending_inr)}</span>
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription>Pending Leave Requests</CardDescription>
+            <CalendarClock className="h-4 w-4 text-amber-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-slate-900">{kpis.pending_leave_requests}</div>
+            <p className="mt-1 text-xs text-slate-500">Awaiting principal review</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {activeTab === "overview" && (
+        <>
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card id="classes" className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-primary" />
+                  Active Classes &amp; Class Teachers
+                </CardTitle>
+                <CardDescription>
+                  Multi-tenant scoped sections for {data.school.name} ({data.school.academic_year})
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b text-xs uppercase text-slate-500">
+                        <th className="py-2.5 pr-4">Class</th>
+                        <th className="py-2.5 pr-4">Room</th>
+                        <th className="py-2.5 pr-4">Class Teacher</th>
+                        <th className="py-2.5 text-right">Enrolled</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {data.class_summaries.map((cls) => (
+                        <tr key={cls.id}>
+                          <td className="py-3 pr-4 font-medium text-slate-900">{cls.name}</td>
+                          <td className="py-3 pr-4 text-slate-600">{cls.room_number}</td>
+                          <td className="py-3 pr-4 text-slate-700">{cls.class_teacher}</td>
+                          <td className="py-3 text-right">
+                            <Badge variant="secondary">{cls.student_count} students</Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card id="leaves">
+              <CardHeader>
+                <CardTitle>Pending Leave Queue</CardTitle>
+                <CardDescription>Approve or reject directly before payroll runs</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {data.pending_leave_requests.length === 0 ? (
+                  <p className="text-sm text-slate-500">No pending leave requests.</p>
+                ) : (
+                  data.pending_leave_requests.map((lr) => (
+                    <div key={lr.id} className="rounded-lg border bg-slate-50 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-900">{lr.teacher_name}</p>
+                        <Badge variant="warning" className="capitalize">
+                          {lr.leave_type} • {lr.total_days}d
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-600">{lr.reason}</p>
+                      <p className="mt-1.5 text-[11px] text-slate-500">
+                        {lr.start_date} to {lr.end_date}
+                      </p>
+                      <div className="mt-3 flex gap-2">
+                        <Button
+                          size="sm"
+                          className="h-7 flex-1 text-xs"
+                          onClick={() => void handleLeaveDecision(lr.id, "approved")}
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 flex-1 text-xs text-red-700 hover:bg-red-50"
+                          onClick={() => void handleLeaveDecision(lr.id, "rejected")}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card id="fees">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Receipt className="h-4 w-4 text-primary" />
+                    Recent Fee Ledger Entries
+                  </CardTitle>
+                  <CardDescription>Append-only financial transactions (`fee_transactions`)</CardDescription>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setActiveTab("fees")}>
+                  Manage Ledger &amp; Receipts
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b text-xs uppercase text-slate-500">
+                      <th className="py-2.5 pr-4">Student</th>
+                      <th className="py-2.5 pr-4">Fee Head</th>
+                      <th className="py-2.5 pr-4">Type</th>
+                      <th className="py-2.5 pr-4">Mode / Receipt</th>
+                      <th className="py-2.5 pr-4 text-right">Amount</th>
+                      <th className="py-2.5 text-right">Receipt</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {data.recent_fee_transactions.map((tx) => (
+                      <tr key={tx.id}>
+                        <td className="py-3 pr-4 font-medium text-slate-900">{tx.student_name ?? "Student"}</td>
+                        <td className="py-3 pr-4 text-slate-600">{tx.fee_head}</td>
+                        <td className="py-3 pr-4">
+                          <Badge
+                            variant={tx.transaction_type === "payment" ? "success" : "secondary"}
+                            className="capitalize"
+                          >
+                            {tx.transaction_type}
+                          </Badge>
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-slate-500">
+                          {tx.receipt_number
+                            ? `${tx.payment_mode?.toUpperCase()} • ${tx.receipt_number}`
+                            : "Demand Raised"}
+                        </td>
+                        <td className="py-3 pr-4 text-right font-semibold text-slate-900">
+                          {formatINR(tx.amount_inr)}
+                        </td>
+                        <td className="py-3 text-right">
+                          {tx.transaction_type === "payment" ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                void downloadPdf(
+                                  `/fees/receipts/${tx.id}/pdf`,
+                                  `receipt-${tx.receipt_number ?? tx.id}.pdf`,
+                                )
+                              }
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              PDF
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-slate-400">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
+
+      {activeTab === "fees" && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <PlusCircle className="h-4 w-4 text-primary" />
+                Record Fee Ledger Entry
+              </CardTitle>
+              <CardDescription>Appends an immutable transaction (no updates/deletes)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={(e) => void handleRecordFee(e)} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Student</label>
+                  <select
+                    value={feeStudentId}
+                    onChange={(e) => setFeeStudentId(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    {studentBalances.map((s) => (
+                      <option key={s.student_id} value={s.student_id}>
+                        {s.full_name} ({s.class_name} • Due {formatINR(s.summary.pending_balance_inr)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Entry Type</label>
+                    <select
+                      value={feeTxType}
+                      onChange={(e) => setFeeTxType(e.target.value as FeeTxType)}
+                      className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                    >
+                      <option value="payment">Payment</option>
+                      <option value="charge">Fee Charge</option>
+                      <option value="waiver">Waiver</option>
+                      <option value="scholarship">Scholarship</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Amount (INR)</label>
+                    <Input
+                      type="number"
+                      min={1}
+                      step="1"
+                      value={feeAmount}
+                      onChange={(e) => setFeeAmount(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Fee Head</label>
+                  <Input value={feeHead} onChange={(e) => setFeeHead(e.target.value)} required />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Billing Period</label>
+                  <Input value={feePeriod} onChange={(e) => setFeePeriod(e.target.value)} />
+                </div>
+                {feeTxType === "payment" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700">Payment Mode</label>
+                      <select
+                        value={feeMode}
+                        onChange={(e) => setFeeMode(e.target.value as FeePaymentMode)}
+                        className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                      >
+                        <option value="upi">UPI</option>
+                        <option value="neft">NEFT</option>
+                        <option value="card">Card</option>
+                        <option value="netbanking">NetBanking</option>
+                        <option value="cash">Cash</option>
+                        <option value="cheque">Cheque</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700">Reference ID</label>
+                      <Input
+                        value={feeRef}
+                        onChange={(e) => setFeeRef(e.target.value)}
+                        placeholder="UPI/UTR ref"
+                      />
+                    </div>
+                  </div>
+                )}
+                <Button type="submit" className="w-full" disabled={savingFee}>
+                  {savingFee ? "Posting Entry..." : "Append to Fee Ledger"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>Student Fee Ledger Summary</CardTitle>
+                  <CardDescription>Computed dynamically from immutable `fee_transactions`</CardDescription>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={sendingReminders}
+                  onClick={() => void handleSendFeeReminders()}
+                >
+                  <BellRing className="h-3.5 w-3.5 text-amber-600" />
+                  {sendingReminders ? "Sending..." : "Send Automated Fee Reminders"}
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b text-xs uppercase text-slate-500">
+                      <th className="py-2 pr-4">Student</th>
+                      <th className="py-2 pr-4">Class</th>
+                      <th className="py-2 pr-4 text-right">Billed</th>
+                      <th className="py-2 pr-4 text-right">Paid</th>
+                      <th className="py-2 pr-4 text-right">Pending</th>
+                      <th className="py-2 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {studentBalances.map((s) => (
+                      <tr key={s.student_id}>
+                        <td className="py-3 pr-4">
+                          <p className="font-medium text-slate-900">{s.full_name}</p>
+                          <p className="text-xs text-slate-400">{s.admission_number}</p>
+                        </td>
+                        <td className="py-3 pr-4 text-xs text-slate-600">{s.class_name}</td>
+                        <td className="py-3 pr-4 text-right">{formatINR(s.summary.total_charged_inr)}</td>
+                        <td className="py-3 pr-4 text-right text-emerald-700">
+                          {formatINR(s.summary.total_paid_inr)}
+                        </td>
+                        <td className="py-3 pr-4 text-right font-semibold text-slate-900">
+                          {formatINR(s.summary.pending_balance_inr)}
+                        </td>
+                        <td className="py-3 text-right">
+                          <Badge variant={s.summary.pending_balance_inr === 0 ? "success" : "warning"}>
+                            {s.summary.pending_balance_inr === 0 ? "Cleared" : "Due"}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === "payroll" && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Play className="h-4 w-4 text-emerald-600" />
+                Run Monthly Payroll
+              </CardTitle>
+              <CardDescription>
+                Computes PF (12%), TDS, PT, and approved unpaid leave (LOP) deductions
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={(e) => void handleRunPayroll(e)} className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Month (1-12)</label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={payMonth}
+                      onChange={(e) => setPayMonth(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Year</label>
+                    <Input
+                      type="number"
+                      min={2020}
+                      max={2100}
+                      value={payYear}
+                      onChange={(e) => setPayYear(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Working Days</label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={31}
+                    value={workingDays}
+                    onChange={(e) => setWorkingDays(Number(e.target.value))}
+                    required
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={runningPayroll}>
+                  {runningPayroll ? "Processing Payroll..." : "Generate Monthly Payslips"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Immutable Payroll Register</CardTitle>
+              <CardDescription>All processed salary payouts across faculty</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b text-xs uppercase text-slate-500">
+                      <th className="py-2 pr-4">Teacher</th>
+                      <th className="py-2 pr-4">Period</th>
+                      <th className="py-2 pr-4">Payslip #</th>
+                      <th className="py-2 pr-4 text-right">Gross</th>
+                      <th className="py-2 pr-4 text-right">Net Paid</th>
+                      <th className="py-2 text-right">PDF</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {payrollRecords.map((pr) => (
+                      <tr key={pr.id}>
+                        <td className="py-3 pr-4 font-medium text-slate-900">{pr.teacher_name ?? "Teacher"}</td>
+                        <td className="py-3 pr-4 text-xs text-slate-600">
+                          {formatMonthYear(pr.pay_month, pr.pay_year)}
+                        </td>
+                        <td className="py-3 pr-4 font-mono text-xs text-slate-500">{pr.payslip_number}</td>
+                        <td className="py-3 pr-4 text-right">{formatINR(pr.gross_pay_inr)}</td>
+                        <td className="py-3 pr-4 text-right font-semibold text-emerald-700">
+                          {formatINR(pr.net_pay_inr)}
+                        </td>
+                        <td className="py-3 text-right">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              void downloadPdf(`/payroll/payslips/${pr.id}/pdf`, `payslip-${pr.payslip_number}.pdf`)
+                            }
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            PDF
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === "timetable" && (
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarDays className="h-4 w-4 text-primary" />
+                  OR-Tools Solver
+                </CardTitle>
+                <CardDescription>Zero teacher &amp; class collisions via CP-SAT</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={(e) => void handleGenerateTimetable(e)} className="space-y-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Days / Week</label>
+                    <Input
+                      type="number"
+                      min={5}
+                      max={6}
+                      value={ttDays}
+                      onChange={(e) => setTtDays(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Periods / Day</label>
+                    <Input
+                      type="number"
+                      min={4}
+                      max={8}
+                      value={ttPeriods}
+                      onChange={(e) => setTtPeriods(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Weekly Periods / Subject
+                    </label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={8}
+                      value={ttDefaultPerSub}
+                      onChange={(e) => setTtDefaultPerSub(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                  <Button type="submit" className="w-full" disabled={generatingTt}>
+                    {generatingTt ? "Solving Constraints..." : "Generate Conflict-Free Timetable"}
+                  </Button>
+                </form>
+
+                {ttResult && (
+                  <div className="mt-4 space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+                    <p className="font-semibold capitalize">
+                      Status: {ttResult.status} ({ttResult.solver})
+                    </p>
+                    <p>Slots Scheduled: {ttResult.total_slots_scheduled}</p>
+                    <p>Teacher Conflicts: {ttResult.teacher_conflicts} • Class Conflicts: {ttResult.class_conflicts}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-3">
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>Weekly Master Timetable</CardTitle>
+                    <CardDescription>Conflict-free class &amp; faculty schedule</CardDescription>
+                  </div>
+                  <select
+                    value={ttClassFilter}
+                    onChange={(e) => setTtClassFilter(e.target.value)}
+                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    <option value="all">All Classes</option>
+                    {data.class_summaries.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <TimetableGrid
+                  slots={
+                    ttClassFilter === "all"
+                      ? timetableSlots
+                      : timetableSlots.filter((s) => s.class_id === ttClassFilter)
+                  }
+                  showClass={ttClassFilter === "all"}
+                  showTeacher
+                />
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "directory" && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <PlusCircle className="h-4 w-4 text-primary" />
+                Onboard Class Section
+              </CardTitle>
+              <CardDescription>Add a new section for {data.school.academic_year}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={(e) => void handleCreateClass(e)} className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Grade (1-12)</label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={12}
+                      value={newGrade}
+                      onChange={(e) => setNewGrade(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Section</label>
+                    <Input
+                      value={newSection}
+                      onChange={(e) => setNewSection(e.target.value)}
+                      maxLength={4}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Room Number</label>
+                  <Input value={newRoom} onChange={(e) => setNewRoom(e.target.value)} />
+                </div>
+                <Button type="submit" className="w-full" disabled={creatingClass}>
+                  {creatingClass ? "Creating..." : "Create Class Section"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>School User Directory</CardTitle>
+              <CardDescription>Provisioned admins, faculty, parents, and students</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b text-xs uppercase text-slate-500">
+                      <th className="py-2 pr-4">Name</th>
+                      <th className="py-2 pr-4">Role</th>
+                      <th className="py-2 pr-4">Email</th>
+                      <th className="py-2">ID / Admission #</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {directory.map((u) => (
+                      <tr key={u.id}>
+                        <td className="py-2.5 pr-4 font-medium text-slate-900">{u.full_name}</td>
+                        <td className="py-2.5 pr-4">
+                          <Badge variant="outline" className="capitalize">
+                            {u.role}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 pr-4 text-xs text-slate-600">{u.email}</td>
+                        <td className="py-2.5 font-mono text-xs text-slate-500">{u.code_or_admission ?? "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}

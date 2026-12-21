@@ -1,0 +1,1356 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  BookOpen,
+  CalendarCheck,
+  CheckCircle2,
+  ClipboardEdit,
+  Download,
+  FileText,
+  IndianRupee,
+  PlusCircle,
+  Sparkles,
+  Upload,
+  Users,
+} from "lucide-react";
+
+import { TimetableGrid } from "@/components/TimetableGrid";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { apiRequest, downloadPdf, downloadPostPdf, uploadFormData } from "@/lib/api";
+import { cn, formatINR, formatMonthYear } from "@/lib/utils";
+import type {
+  AssignmentItem,
+  AttendanceStatusType,
+  ClassStudentRow,
+  ExamOption,
+  LeaveType,
+  MarkEntryRow,
+  MessageItem,
+  MessagingContact,
+  PayrollRecordItem,
+  QuestionPaperResponse,
+  StudyNoteItem,
+  TeacherDashboardResponse,
+  TimetableSlotItem,
+} from "@/types/educore";
+
+type TeacherTab = "overview" | "attendance" | "marks" | "notes" | "ai-paper" | "comms" | "payroll";
+
+export function TeacherDashboard() {
+  const [data, setData] = useState<TeacherDashboardResponse | null>(null);
+  const [payrollHistory, setPayrollHistory] = useState<PayrollRecordItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TeacherTab>("overview");
+
+  // Attendance state
+  const [attClassId, setAttClassId] = useState("");
+  const [attDate, setAttDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [attRows, setAttRows] = useState<ClassStudentRow[]>([]);
+  const [savingAtt, setSavingAtt] = useState(false);
+
+  // Marks state
+  const [markAssignmentKey, setMarkAssignmentKey] = useState("");
+  const [exams, setExams] = useState<ExamOption[]>([]);
+  const [selectedExamId, setSelectedExamId] = useState("");
+  const [markRows, setMarkRows] = useState<MarkEntryRow[]>([]);
+  const [savingMarks, setSavingMarks] = useState(false);
+
+  // Leave request form state
+  const [leaveType, setLeaveType] = useState<LeaveType>("casual");
+  const [leaveStart, setLeaveStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [leaveEnd, setLeaveEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [leaveReason, setLeaveReason] = useState("");
+  const [submittingLeave, setSubmittingLeave] = useState(false);
+
+  // Study Notes Upload & RAG Indexing state
+  const [scopedNotes, setScopedNotes] = useState<StudyNoteItem[]>([]);
+  const [noteAssignmentKey, setNoteAssignmentKey] = useState("");
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteChapter, setNoteChapter] = useState("");
+  const [noteText, setNoteText] = useState("");
+  const [noteFile, setNoteFile] = useState<File | null>(null);
+  const [uploadingNote, setUploadingNote] = useState(false);
+
+  // AI Question Paper Generator state
+  const [paperAssignmentKey, setPaperAssignmentKey] = useState("");
+  const [paperTitle, setPaperTitle] = useState("Term 1 Practice Assessment");
+  const [paperTopics, setPaperTopics] = useState("");
+  const [paperMarks, setPaperMarks] = useState(40);
+  const [paperDifficulty, setPaperDifficulty] = useState<"easy" | "balanced" | "challenging">("balanced");
+  const [includeAnswerKey, setIncludeAnswerKey] = useState(true);
+  const [generatingPaper, setGeneratingPaper] = useState(false);
+  const [generatedPaper, setGeneratedPaper] = useState<QuestionPaperResponse | null>(null);
+
+  // Phase 4: Timetable, Assignments, Messaging
+  const [timetableSlots, setTimetableSlots] = useState<TimetableSlotItem[]>([]);
+  const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
+  const [asgAssignmentKey, setAsgAssignmentKey] = useState("");
+  const [asgTitle, setAsgTitle] = useState("");
+  const [asgInstructions, setAsgInstructions] = useState("");
+  const [asgDueDate, setAsgDueDate] = useState(() => new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10));
+  const [creatingAsg, setCreatingAsg] = useState(false);
+
+  const [contacts, setContacts] = useState<MessagingContact[]>([]);
+  const [messages, setMessages] = useState<MessageItem[]>([]);
+  const [msgContactKey, setMsgContactKey] = useState("");
+  const [msgSubject, setMsgSubject] = useState("");
+  const [msgBody, setMsgBody] = useState("");
+  const [sendingMsg, setSendingMsg] = useState(false);
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [dash, records, notesList, tt, asgs, msgContacts, msgList] = await Promise.all([
+        apiRequest<TeacherDashboardResponse>("/academics/teacher-dashboard"),
+        apiRequest<PayrollRecordItem[]>("/payroll/records"),
+        apiRequest<StudyNoteItem[]>("/academics/notes"),
+        apiRequest<TimetableSlotItem[]>("/schools/timetable"),
+        apiRequest<AssignmentItem[]>("/academics/assignments"),
+        apiRequest<MessagingContact[]>("/academics/messaging/contacts"),
+        apiRequest<MessageItem[]>("/academics/messages"),
+      ]);
+      setData(dash);
+      setPayrollHistory(records);
+      setScopedNotes(notesList);
+      setTimetableSlots(tt);
+      setAssignments(asgs);
+      setContacts(msgContacts);
+      setMessages(msgList);
+      if (dash.assigned_classes.length > 0) {
+        const firstKey = `${dash.assigned_classes[0].class_id}::${dash.assigned_classes[0].subject_id}`;
+        setAttClassId((prev) => prev || dash.assigned_classes[0].class_id);
+        setMarkAssignmentKey((prev) => prev || firstKey);
+        setNoteAssignmentKey((prev) => prev || firstKey);
+        setPaperAssignmentKey((prev) => prev || firstKey);
+        setAsgAssignmentKey((prev) => prev || firstKey);
+      }
+      if (msgContacts.length > 0) {
+        setMsgContactKey((prev) => prev || `${msgContacts[0].student_id}::${msgContacts[0].recipient_id}`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load teacher dashboard");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const uniqueClasses = useMemo(() => {
+    if (!data) return [];
+    const seen = new Map<string, string>();
+    for (const item of data.assigned_classes) {
+      if (!seen.has(item.class_id)) seen.set(item.class_id, item.class_name);
+    }
+    return Array.from(seen.entries()).map(([id, name]) => ({ id, name }));
+  }, [data]);
+
+  const loadAttendanceSheet = useCallback(async (classId: string, dateStr: string) => {
+    if (!classId) return;
+    try {
+      const rows = await apiRequest<ClassStudentRow[]>(
+        `/academics/classes/${classId}/students?attendance_date=${dateStr}`,
+      );
+      setAttRows(
+        rows.map((r) => ({
+          ...r,
+          attendance_status: r.attendance_status ?? "present",
+        })),
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to load class roster");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === "attendance" && attClassId) {
+      void loadAttendanceSheet(attClassId, attDate);
+    }
+  }, [activeTab, attClassId, attDate, loadAttendanceSheet]);
+
+  useEffect(() => {
+    if (activeTab !== "marks" || !markAssignmentKey) return;
+    const [classId] = markAssignmentKey.split("::");
+    if (!classId) return;
+    apiRequest<ExamOption[]>(`/academics/exams?class_id=${classId}`)
+      .then((res) => {
+        setExams(res);
+        setSelectedExamId(res[0]?.id ?? "");
+      })
+      .catch((err) => {
+        setStatusBanner(err instanceof Error ? err.message : "Failed to load exams");
+      });
+  }, [activeTab, markAssignmentKey]);
+
+  useEffect(() => {
+    if (activeTab !== "marks" || !selectedExamId || !markAssignmentKey) return;
+    const [, subjectId] = markAssignmentKey.split("::");
+    if (!subjectId) return;
+    apiRequest<MarkEntryRow[]>(`/academics/marks?exam_id=${selectedExamId}&subject_id=${subjectId}`)
+      .then((res) => setMarkRows(res))
+      .catch((err) => setStatusBanner(err instanceof Error ? err.message : "Failed to load marks sheet"));
+  }, [activeTab, selectedExamId, markAssignmentKey]);
+
+  const handleSaveAttendance = async () => {
+    if (!attClassId || attRows.length === 0) return;
+    setSavingAtt(true);
+    try {
+      const res = await apiRequest<{ status: string; records_saved: number }>("/academics/attendance/bulk", {
+        method: "POST",
+        body: JSON.stringify({
+          class_id: attClassId,
+          attendance_date: attDate,
+          records: attRows.map((r) => ({
+            student_id: r.student_id,
+            status: r.attendance_status ?? "present",
+            remarks: r.remarks ?? null,
+          })),
+        }),
+      });
+      setStatusBanner(`Attendance saved for ${res.records_saved} student(s) on ${attDate}.`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to save attendance");
+    } finally {
+      setSavingAtt(false);
+    }
+  };
+
+  const handleSaveMarks = async () => {
+    const [, subjectId] = markAssignmentKey.split("::");
+    if (!selectedExamId || !subjectId) return;
+    const validEntries = markRows.filter((r) => r.marks_obtained !== null && r.marks_obtained !== undefined);
+    if (validEntries.length === 0) {
+      setStatusBanner("Enter marks for at least one student before saving.");
+      return;
+    }
+    setSavingMarks(true);
+    try {
+      const res = await apiRequest<{ status: string; marks_saved: number }>("/academics/marks/bulk", {
+        method: "POST",
+        body: JSON.stringify({
+          exam_id: selectedExamId,
+          subject_id: subjectId,
+          entries: validEntries.map((r) => ({
+            student_id: r.student_id,
+            marks_obtained: Number(r.marks_obtained),
+            max_marks: Number(r.max_marks || 100),
+            teacher_remarks: r.teacher_remarks ?? null,
+          })),
+        }),
+      });
+      setStatusBanner(`Saved marks & calculated CBSE grades for ${res.marks_saved} student(s).`);
+      const refreshed = await apiRequest<MarkEntryRow[]>(
+        `/academics/marks?exam_id=${selectedExamId}&subject_id=${subjectId}`,
+      );
+      setMarkRows(refreshed);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to save marks");
+    } finally {
+      setSavingMarks(false);
+    }
+  };
+
+  const handleSubmitLeave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmittingLeave(true);
+    try {
+      await apiRequest("/payroll/leaves", {
+        method: "POST",
+        body: JSON.stringify({
+          leave_type: leaveType,
+          start_date: leaveStart,
+          end_date: leaveEnd,
+          reason: leaveReason,
+        }),
+      });
+      setLeaveReason("");
+      setStatusBanner("Leave request submitted to Principal/Admin for approval.");
+      await loadDashboard();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to submit leave request");
+    } finally {
+      setSubmittingLeave(false);
+    }
+  };
+
+  const handleDownloadPayslip = async (record: PayrollRecordItem) => {
+    try {
+      await downloadPdf(`/payroll/payslips/${record.id}/pdf`, `payslip-${record.payslip_number}.pdf`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to download payslip PDF");
+    }
+  };
+
+  const handleUploadNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const [classId, subjectId] = noteAssignmentKey.split("::");
+    if (!classId || !subjectId) return;
+    setUploadingNote(true);
+    try {
+      const formData = new FormData();
+      formData.append("class_id", classId);
+      formData.append("subject_id", subjectId);
+      formData.append("title", noteTitle);
+      formData.append("chapter", noteChapter);
+      formData.append("content_text", noteText);
+      if (noteFile) {
+        formData.append("file", noteFile);
+      }
+      const res = await uploadFormData<{ title: string; chunks_indexed: number }>(
+        "/academics/notes/upload",
+        formData,
+      );
+      setNoteTitle("");
+      setNoteChapter("");
+      setNoteText("");
+      setNoteFile(null);
+      setStatusBanner(
+        `Uploaded "${res.title}" and indexed ${res.chunks_indexed} scoped RAG chunk(s) into pgvector.`,
+      );
+      await loadDashboard();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to upload & index study note");
+    } finally {
+      setUploadingNote(false);
+    }
+  };
+
+  const handleGenerateQuestionPaper = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const [classId, subjectId] = paperAssignmentKey.split("::");
+    if (!classId || !subjectId) return;
+    setGeneratingPaper(true);
+    try {
+      const res = await apiRequest<QuestionPaperResponse>("/ai/teacher/question-paper", {
+        method: "POST",
+        body: JSON.stringify({
+          class_id: classId,
+          subject_id: subjectId,
+          exam_title: paperTitle,
+          topics: paperTopics.trim() || null,
+          total_marks: Number(paperMarks),
+          difficulty: paperDifficulty,
+          include_answer_key: includeAnswerKey,
+        }),
+      });
+      setGeneratedPaper(res);
+      setStatusBanner(`Generated "${res.exam_title}" (${res.total_marks} marks, grounded in ${res.grounded_notes_count} syllabus chunks).`);
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to generate question paper");
+    } finally {
+      setGeneratingPaper(false);
+    }
+  };
+
+  const handleDownloadQuestionPaperPdf = async () => {
+    const [classId, subjectId] = paperAssignmentKey.split("::");
+    if (!classId || !subjectId) return;
+    try {
+      await downloadPostPdf(
+        "/ai/teacher/question-paper/pdf",
+        {
+          class_id: classId,
+          subject_id: subjectId,
+          exam_title: paperTitle,
+          topics: paperTopics.trim() || null,
+          total_marks: Number(paperMarks),
+          difficulty: paperDifficulty,
+          include_answer_key: includeAnswerKey,
+        },
+        "question-paper.pdf",
+      );
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to export question paper PDF");
+    }
+  };
+
+  const handleCreateAssignment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const [classId, subjectId] = asgAssignmentKey.split("::");
+    if (!classId || !subjectId) return;
+    setCreatingAsg(true);
+    try {
+      const created = await apiRequest<AssignmentItem>("/academics/assignments", {
+        method: "POST",
+        body: JSON.stringify({
+          class_id: classId,
+          subject_id: subjectId,
+          title: asgTitle,
+          instructions: asgInstructions,
+          due_date: asgDueDate,
+          max_marks: 20,
+        }),
+      });
+      setAsgTitle("");
+      setAsgInstructions("");
+      setStatusBanner(`Published assignment "${created.title}" for ${created.class_name}.`);
+      await loadDashboard();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to publish assignment");
+    } finally {
+      setCreatingAsg(false);
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const [studentId, recipientId] = msgContactKey.split("::");
+    if (!studentId || !recipientId) return;
+    setSendingMsg(true);
+    try {
+      await apiRequest("/academics/messages", {
+        method: "POST",
+        body: JSON.stringify({
+          student_id: studentId,
+          recipient_id: recipientId,
+          subject: msgSubject,
+          body: msgBody,
+        }),
+      });
+      setMsgSubject("");
+      setMsgBody("");
+      setStatusBanner("Message sent to parent.");
+      await loadDashboard();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to send message");
+    } finally {
+      setSendingMsg(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="text-sm text-slate-500">Loading teacher workspace...</div>;
+  }
+  if (error || !data) {
+    return <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Phase 2 Navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: "overview" as TeacherTab, label: "Overview & Leaves" },
+            { id: "attendance" as TeacherTab, label: "Mark Attendance" },
+            { id: "marks" as TeacherTab, label: "Enter Marks" },
+            { id: "notes" as TeacherTab, label: "Notes & RAG Vault" },
+            { id: "ai-paper" as TeacherTab, label: "AI Question Paper" },
+            { id: "comms" as TeacherTab, label: "Timetable & Comms" },
+            { id: "payroll" as TeacherTab, label: "Payslips & Salary" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                "rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+                activeTab === tab.id
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <Badge variant="outline">Faculty ID: {data.teacher.employee_code ?? "N/A"}</Badge>
+      </div>
+
+      {statusBanner && (
+        <div className="flex items-center justify-between rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-900">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-indigo-600" />
+            {statusBanner}
+          </span>
+          <button type="button" className="font-semibold underline" onClick={() => setStatusBanner(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {activeTab === "overview" && (
+        <>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card className="border-indigo-100 bg-gradient-to-br from-white to-indigo-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Daily Attendance</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CalendarCheck className="h-4 w-4 text-primary" />
+                  Mark Bulk Attendance
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  Record present/absent status for your assigned sections ({data.total_students_taught} students).
+                </p>
+                <Button size="sm" onClick={() => setActiveTab("attendance")}>
+                  Open Attendance Sheet
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Assessments</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ClipboardEdit className="h-4 w-4 text-emerald-600" />
+                  Enter Exam Marks
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  Submit subject marks &amp; remarks with automatic CBSE grading.
+                </p>
+                <Button size="sm" variant="outline" onClick={() => setActiveTab("marks")}>
+                  Open Marks Grid
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="border-amber-100 bg-gradient-to-br from-white to-amber-50/40">
+              <CardHeader className="pb-2">
+                <CardDescription>Gemini 2.5 Flash</CardDescription>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Sparkles className="h-4 w-4 text-amber-600" />
+                  AI Question Paper Studio
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="mb-3 text-xs text-slate-600">
+                  Generate CBSE blueprint question papers &amp; answer keys from your notes.
+                </p>
+                <Button size="sm" variant="secondary" onClick={() => setActiveTab("ai-paper")}>
+                  Open AI Paper Studio
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card id="classes" className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-primary" />
+                  Assigned Classes &amp; Subjects
+                </CardTitle>
+                <CardDescription>Strictly scoped to your teacher assignments</CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2">
+                {data.assigned_classes.map((item) => (
+                  <div key={`${item.class_id}-${item.subject_id}`} className="rounded-lg border bg-slate-50/70 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-slate-900">{item.subject_name}</p>
+                        <p className="text-xs text-slate-500">
+                          {item.class_name} • {item.room_number ?? "Room TBD"}
+                        </p>
+                      </div>
+                      <Badge variant="outline">{item.subject_code}</Badge>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-1 text-slate-600">
+                        <Users className="h-3.5 w-3.5" />
+                        {item.student_count} students
+                      </span>
+                      {item.is_class_teacher && <Badge variant="success">Class Teacher</Badge>}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card id="payroll">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <IndianRupee className="h-4 w-4 text-emerald-600" />
+                    Latest Payslip
+                  </CardTitle>
+                  {data.latest_payslip && (
+                    <Badge variant="success" className="capitalize">
+                      {data.latest_payslip.status}
+                    </Badge>
+                  )}
+                </div>
+                <CardDescription>
+                  {data.latest_payslip
+                    ? `${formatMonthYear(data.latest_payslip.pay_month, data.latest_payslip.pay_year)} • ${data.latest_payslip.payslip_number}`
+                    : "No payroll processed yet"}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {data.latest_payslip ? (
+                  <div className="space-y-3 text-sm">
+                    <div className="rounded-lg bg-emerald-50 p-3 text-emerald-950">
+                      <p className="text-xs text-emerald-700">Net Credited Pay</p>
+                      <p className="text-2xl font-bold">{formatINR(data.latest_payslip.net_pay_inr)}</p>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex justify-between text-slate-600">
+                        <span>Gross Earnings</span>
+                        <span className="font-medium text-slate-900">
+                          {formatINR(data.latest_payslip.gross_pay_inr)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Employee PF (12%)</span>
+                        <span className="text-red-600">-{formatINR(data.latest_payslip.pf_deduction_inr)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>TDS Deduction</span>
+                        <span className="text-red-600">-{formatINR(data.latest_payslip.tds_deduction_inr)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600">
+                        <span>Professional Tax</span>
+                        <span className="text-red-600">
+                          -{formatINR(data.latest_payslip.professional_tax_inr)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => void handleDownloadPayslip(data.latest_payslip!)}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download Payslip PDF
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500">Payslips will appear once payroll runs.</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Leave Request Form + History */}
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <PlusCircle className="h-4 w-4 text-primary" />
+                  Apply for Leave
+                </CardTitle>
+                <CardDescription>Unpaid leaves automatically adjust monthly LOP payroll</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={(e) => void handleSubmitLeave(e)} className="space-y-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Leave Type</label>
+                    <select
+                      value={leaveType}
+                      onChange={(e) => setLeaveType(e.target.value as LeaveType)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      <option value="casual">Casual Leave</option>
+                      <option value="sick">Sick Leave</option>
+                      <option value="earned">Earned Leave</option>
+                      <option value="unpaid">Unpaid Leave (LOP)</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700">Start Date</label>
+                      <Input type="date" value={leaveStart} onChange={(e) => setLeaveStart(e.target.value)} required />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-slate-700">End Date</label>
+                      <Input type="date" value={leaveEnd} onChange={(e) => setLeaveEnd(e.target.value)} required />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Reason</label>
+                    <Input
+                      value={leaveReason}
+                      onChange={(e) => setLeaveReason(e.target.value)}
+                      placeholder="Brief reason for leave"
+                      minLength={4}
+                      required
+                    />
+                  </div>
+                  <Button type="submit" size="sm" className="w-full" disabled={submittingLeave}>
+                    {submittingLeave ? "Submitting..." : "Submit Leave Request"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+
+            <Card id="leaves" className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>My Leave Requests</CardTitle>
+                <CardDescription>Leave history &amp; casual leave quota status</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {data.leave_requests.map((lr) => (
+                  <div
+                    key={lr.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3 text-sm"
+                  >
+                    <div>
+                      <p className="font-medium capitalize text-slate-900">
+                        {lr.leave_type} Leave ({lr.total_days} day{lr.total_days > 1 ? "s" : ""})
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {lr.start_date} to {lr.end_date} — {lr.reason}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        lr.status === "approved"
+                          ? "success"
+                          : lr.status === "pending"
+                            ? "warning"
+                            : "destructive"
+                      }
+                      className="capitalize"
+                    >
+                      {lr.status}
+                    </Badge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
+
+      {activeTab === "attendance" && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <CalendarCheck className="h-4 w-4 text-primary" />
+                  Bulk Attendance Sheet
+                </CardTitle>
+                <CardDescription>Mark daily attendance for your assigned class section</CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">Class</label>
+                  <select
+                    value={attClassId}
+                    onChange={(e) => setAttClassId(e.target.value)}
+                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    {uniqueClasses.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">Date</label>
+                  <Input type="date" value={attDate} onChange={(e) => setAttDate(e.target.value)} className="w-40" />
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs uppercase text-slate-500">
+                    <th className="py-2 pr-4">Roll #</th>
+                    <th className="py-2 pr-4">Student Name</th>
+                    <th className="py-2 pr-4">Admission #</th>
+                    <th className="py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {attRows.map((row) => (
+                    <tr key={row.student_id}>
+                      <td className="py-3 pr-4 font-mono text-xs text-slate-600">#{row.roll_number}</td>
+                      <td className="py-3 pr-4 font-medium text-slate-900">{row.full_name}</td>
+                      <td className="py-3 pr-4 text-xs text-slate-500">{row.admission_number ?? "-"}</td>
+                      <td className="py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(["present", "absent", "late", "excused"] as AttendanceStatusType[]).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() =>
+                                setAttRows((prev) =>
+                                  prev.map((item) =>
+                                    item.student_id === row.student_id ? { ...item, attendance_status: st } : item,
+                                  ),
+                                )
+                              }
+                              className={cn(
+                                "rounded-md border px-2.5 py-1 text-xs font-medium capitalize transition-colors",
+                                row.attendance_status === st
+                                  ? st === "present"
+                                    ? "border-emerald-600 bg-emerald-600 text-white"
+                                    : st === "absent"
+                                      ? "border-red-600 bg-red-600 text-white"
+                                      : "border-amber-600 bg-amber-600 text-white"
+                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                              )}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={() => void handleSaveAttendance()} disabled={savingAtt || attRows.length === 0}>
+                {savingAtt ? "Saving Attendance..." : "Save Class Attendance"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === "marks" && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <ClipboardEdit className="h-4 w-4 text-emerald-600" />
+                  Exam Marks Entry Grid
+                </CardTitle>
+                <CardDescription>Auto-calculates CBSE grades on save</CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">Class &amp; Subject</label>
+                  <select
+                    value={markAssignmentKey}
+                    onChange={(e) => setMarkAssignmentKey(e.target.value)}
+                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    {data.assigned_classes.map((ac) => (
+                      <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
+                        {ac.class_name} — {ac.subject_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-600">Exam</label>
+                  <select
+                    value={selectedExamId}
+                    onChange={(e) => setSelectedExamId(e.target.value)}
+                    className="h-9 rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    {exams.map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.name} ({ex.term})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs uppercase text-slate-500">
+                    <th className="py-2 pr-4">Roll #</th>
+                    <th className="py-2 pr-4">Student</th>
+                    <th className="py-2 pr-4">Marks Obtained</th>
+                    <th className="py-2 pr-4">Max</th>
+                    <th className="py-2 pr-4">Grade</th>
+                    <th className="py-2">Teacher Remarks</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {markRows.map((row) => (
+                    <tr key={row.student_id}>
+                      <td className="py-2.5 pr-4 font-mono text-xs text-slate-600">#{row.roll_number}</td>
+                      <td className="py-2.5 pr-4 font-medium text-slate-900">{row.full_name}</td>
+                      <td className="py-2.5 pr-4">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={row.max_marks}
+                          step="0.5"
+                          value={row.marks_obtained ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value === "" ? null : Number(e.target.value);
+                            setMarkRows((prev) =>
+                              prev.map((m) => (m.student_id === row.student_id ? { ...m, marks_obtained: val } : m)),
+                            );
+                          }}
+                          className="w-24"
+                        />
+                      </td>
+                      <td className="py-2.5 pr-4 text-xs text-slate-500">{row.max_marks}</td>
+                      <td className="py-2.5 pr-4">
+                        <Badge variant="outline">{row.grade ?? "-"}</Badge>
+                      </td>
+                      <td className="py-2.5">
+                        <Input
+                          value={row.teacher_remarks ?? ""}
+                          onChange={(e) =>
+                            setMarkRows((prev) =>
+                              prev.map((m) =>
+                                m.student_id === row.student_id ? { ...m, teacher_remarks: e.target.value } : m,
+                              ),
+                            )
+                          }
+                          placeholder="Feedback for parent & student"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex justify-end">
+              <Button onClick={() => void handleSaveMarks()} disabled={savingMarks || markRows.length === 0}>
+                {savingMarks ? "Saving Marks..." : "Save Exam Marks"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === "payroll" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <IndianRupee className="h-4 w-4 text-emerald-600" />
+              Immutable Payroll History &amp; PDF Payslips
+            </CardTitle>
+            <CardDescription>Download official PDF payslips with PF, TDS, and LOP breakdown</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b text-xs uppercase text-slate-500">
+                    <th className="py-2 pr-4">Period</th>
+                    <th className="py-2 pr-4">Payslip #</th>
+                    <th className="py-2 pr-4 text-right">Gross</th>
+                    <th className="py-2 pr-4 text-right">PF + TDS + PT</th>
+                    <th className="py-2 pr-4 text-right">LOP</th>
+                    <th className="py-2 pr-4 text-right">Net Pay</th>
+                    <th className="py-2 text-right">PDF</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {payrollHistory.map((pr) => (
+                    <tr key={pr.id}>
+                      <td className="py-3 pr-4 font-medium">{formatMonthYear(pr.pay_month, pr.pay_year)}</td>
+                      <td className="py-3 pr-4 font-mono text-xs text-slate-600">{pr.payslip_number}</td>
+                      <td className="py-3 pr-4 text-right">{formatINR(pr.gross_pay_inr)}</td>
+                      <td className="py-3 pr-4 text-right text-red-600">
+                        -{formatINR(pr.pf_deduction_inr + pr.tds_deduction_inr + pr.professional_tax_inr)}
+                      </td>
+                      <td className="py-3 pr-4 text-right text-amber-700">
+                        {pr.leave_deduction_inr > 0 ? `-${formatINR(pr.leave_deduction_inr)}` : "-"}
+                      </td>
+                      <td className="py-3 pr-4 text-right font-bold text-emerald-700">
+                        {formatINR(pr.net_pay_inr)}
+                      </td>
+                      <td className="py-3 text-right">
+                        <Button size="sm" variant="outline" onClick={() => void handleDownloadPayslip(pr)}>
+                          <Download className="h-3.5 w-3.5" />
+                          PDF
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {activeTab === "notes" && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Upload className="h-4 w-4 text-primary" />
+                Upload &amp; Index Study Note
+              </CardTitle>
+              <CardDescription>
+                Chunks &amp; embeds notes into pgvector tagged with (school_id, class_id, subject_id)
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={(e) => void handleUploadNote(e)} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Class &amp; Subject</label>
+                  <select
+                    value={noteAssignmentKey}
+                    onChange={(e) => setNoteAssignmentKey(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    {data.assigned_classes.map((ac) => (
+                      <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
+                        {ac.class_name} — {ac.subject_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Note Title</label>
+                  <Input
+                    value={noteTitle}
+                    onChange={(e) => setNoteTitle(e.target.value)}
+                    placeholder="e.g., Arithmetic Progressions Summary"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Chapter</label>
+                  <Input
+                    value={noteChapter}
+                    onChange={(e) => setNoteChapter(e.target.value)}
+                    placeholder="e.g., Chapter 5: AP"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Upload PDF / TXT (Optional)</label>
+                  <Input
+                    type="file"
+                    accept=".pdf,.txt,.md"
+                    onChange={(e) => setNoteFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Syllabus Content / Key Formulas</label>
+                  <textarea
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    rows={4}
+                    placeholder="Paste definitions, formulas, or solved examples to index for the Student AI Tutor..."
+                    className="w-full rounded-md border border-input bg-white p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+                <Button type="submit" className="w-full" disabled={uploadingNote}>
+                  {uploadingNote ? "Indexing Chunks..." : "Upload & Index for Student RAG"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-primary" />
+                Indexed Notes Vault ({scopedNotes.length})
+              </CardTitle>
+              <CardDescription>Immediately searchable by students enrolled in the matching class</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {scopedNotes.map((n) => (
+                <div key={n.id} className="rounded-lg border bg-slate-50/70 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{n.title}</p>
+                      <p className="text-xs text-slate-500">
+                        {n.class_name} • {n.subject_name} ({n.subject_code}) • {n.chapter ?? "Notes"}
+                      </p>
+                    </div>
+                    <Badge variant={n.is_indexed ? "success" : "secondary"}>
+                      {n.is_indexed ? "RAG Indexed" : "Pending"}
+                    </Badge>
+                  </div>
+                  {n.description && <p className="mt-1.5 text-xs text-slate-600">{n.description}</p>}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === "ai-paper" && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Sparkles className="h-4 w-4 text-amber-600" />
+                AI Question Paper Studio
+              </CardTitle>
+              <CardDescription>Generates CBSE blueprints grounded in your class notes</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={(e) => void handleGenerateQuestionPaper(e)} className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Class &amp; Subject</label>
+                  <select
+                    value={paperAssignmentKey}
+                    onChange={(e) => setPaperAssignmentKey(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                  >
+                    {data.assigned_classes.map((ac) => (
+                      <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
+                        {ac.class_name} — {ac.subject_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Exam Title</label>
+                  <Input value={paperTitle} onChange={(e) => setPaperTitle(e.target.value)} required />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">Focus Topics (Optional)</label>
+                  <Input
+                    value={paperTopics}
+                    onChange={(e) => setPaperTopics(e.target.value)}
+                    placeholder="e.g., Discriminant & Quadratic Formula"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Total Marks</label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={100}
+                      value={paperMarks}
+                      onChange={(e) => setPaperMarks(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">Difficulty</label>
+                    <select
+                      value={paperDifficulty}
+                      onChange={(e) => setPaperDifficulty(e.target.value as "easy" | "balanced" | "challenging")}
+                      className="h-9 w-full rounded-md border border-input bg-white px-3 text-sm"
+                    >
+                      <option value="easy">Easy</option>
+                      <option value="balanced">Balanced</option>
+                      <option value="challenging">Challenging</option>
+                    </select>
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={includeAnswerKey}
+                    onChange={(e) => setIncludeAnswerKey(e.target.checked)}
+                  />
+                  Include CBSE Marking Scheme / Answer Key
+                </label>
+                <Button type="submit" className="w-full" disabled={generatingPaper}>
+                  <Sparkles className="h-4 w-4" />
+                  {generatingPaper ? "Generating Paper..." : "Generate Question Paper"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>{generatedPaper ? generatedPaper.exam_title : "Question Paper Preview"}</CardTitle>
+                  <CardDescription>
+                    {generatedPaper
+                      ? `${generatedPaper.class_name} • ${generatedPaper.subject_name} • ${generatedPaper.total_marks} Marks (${generatedPaper.difficulty})`
+                      : "Configure parameters on the left and click Generate Question Paper"}
+                  </CardDescription>
+                </div>
+                {generatedPaper && (
+                  <Button size="sm" variant="outline" onClick={() => void handleDownloadQuestionPaperPdf()}>
+                    <Download className="h-3.5 w-3.5" />
+                    Export PDF
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {generatedPaper ? (
+                <div className="space-y-5 text-sm">
+                  <div className="rounded-lg border bg-slate-50 p-3 text-xs text-slate-600">
+                    <p className="font-semibold text-slate-800">General Instructions</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                      {generatedPaper.instructions.map((inst, i) => (
+                        <li key={i}>{inst}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {generatedPaper.sections.map((sec, sIdx) => (
+                    <div key={sIdx} className="space-y-2.5">
+                      <div className="flex items-center justify-between border-b pb-1">
+                        <h4 className="font-semibold text-primary">{sec.title}</h4>
+                        <span className="text-xs text-slate-500">{sec.description}</span>
+                      </div>
+                      {sec.questions.map((q) => (
+                        <div key={q.q_no} className="rounded-lg border bg-white p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-slate-900">
+                              <span className="font-semibold">Q{q.q_no}.</span> {q.question}
+                            </p>
+                            <Badge variant="outline" className="shrink-0">
+                              {q.marks}M
+                            </Badge>
+                          </div>
+                          {q.answer_key && (
+                            <p className="mt-2 rounded bg-emerald-50 px-2.5 py-1.5 text-xs text-emerald-800">
+                              <strong>Marking Key:</strong> {q.answer_key}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed p-8 text-center text-sm text-slate-400">
+                  Generated CBSE sections, questions, Bloom levels, and answer keys will appear here.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {activeTab === "comms" && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>My Weekly Teaching Timetable</CardTitle>
+              <CardDescription>Conflict-free schedule generated by Google OR-Tools</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <TimetableGrid slots={timetableSlots} showClass showTeacher={false} />
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Class Assignments ({assignments.length})</CardTitle>
+                <CardDescription>Create homework &amp; track student submissions</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <form onSubmit={(e) => void handleCreateAssignment(e)} className="space-y-2.5 rounded-lg border bg-slate-50 p-3">
+                  <select
+                    value={asgAssignmentKey}
+                    onChange={(e) => setAsgAssignmentKey(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-xs"
+                  >
+                    {data.assigned_classes.map((ac) => (
+                      <option key={`${ac.class_id}::${ac.subject_id}`} value={`${ac.class_id}::${ac.subject_id}`}>
+                        {ac.class_name} — {ac.subject_name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input
+                      value={asgTitle}
+                      onChange={(e) => setAsgTitle(e.target.value)}
+                      placeholder="Assignment title"
+                      required
+                    />
+                    <Input
+                      type="date"
+                      value={asgDueDate}
+                      onChange={(e) => setAsgDueDate(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <Input
+                    value={asgInstructions}
+                    onChange={(e) => setAsgInstructions(e.target.value)}
+                    placeholder="Instructions for students..."
+                    required
+                  />
+                  <Button type="submit" size="sm" disabled={creatingAsg}>
+                    {creatingAsg ? "Publishing..." : "Publish Assignment"}
+                  </Button>
+                </form>
+
+                <div className="space-y-2">
+                  {assignments.map((a) => (
+                    <div key={a.id} className="rounded-lg border p-3 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-slate-900">{a.title}</p>
+                        <Badge variant="outline">{a.submissions_count} submitted</Badge>
+                      </div>
+                      <p className="mt-1 text-slate-500">
+                        {a.class_name} • {a.subject_name} • Due {a.due_date}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Parent Messaging ({messages.length})</CardTitle>
+                <CardDescription>Direct communication with parents of your assigned students</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <form onSubmit={(e) => void handleSendMessage(e)} className="space-y-2.5 rounded-lg border bg-slate-50 p-3">
+                  <select
+                    value={msgContactKey}
+                    onChange={(e) => setMsgContactKey(e.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-white px-3 text-xs"
+                  >
+                    {contacts.map((c) => (
+                      <option key={`${c.student_id}::${c.recipient_id}`} value={`${c.student_id}::${c.recipient_id}`}>
+                        {c.recipient_name} (Parent of {c.student_name})
+                      </option>
+                    ))}
+                  </select>
+                  <Input
+                    value={msgSubject}
+                    onChange={(e) => setMsgSubject(e.target.value)}
+                    placeholder="Subject"
+                    required
+                  />
+                  <Input
+                    value={msgBody}
+                    onChange={(e) => setMsgBody(e.target.value)}
+                    placeholder="Write message to parent..."
+                    required
+                  />
+                  <Button type="submit" size="sm" disabled={sendingMsg || contacts.length === 0}>
+                    {sendingMsg ? "Sending..." : "Send Message"}
+                  </Button>
+                </form>
+
+                <div className="max-h-60 space-y-2 overflow-y-auto">
+                  {messages.map((m) => (
+                    <div key={m.id} className="rounded-lg border bg-white p-3 text-xs">
+                      <div className="flex items-center justify-between">
+                        <p className="font-semibold text-slate-900">{m.subject}</p>
+                        <span className="text-[10px] text-slate-400">re {m.student_name}</span>
+                      </div>
+                      <p className="mt-1 text-slate-600">{m.body}</p>
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        {m.sender_name} → {m.recipient_name}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
