@@ -16,6 +16,7 @@ from app.schemas.common import UserRole
 # ---------------------------------------------------------------------------
 SCHOOL_ID = "11111111-1111-1111-1111-111111111101"
 
+ADMINISTRATOR_ID = "22222222-2222-2222-2222-222222222000"
 ADMIN_ID = "22222222-2222-2222-2222-222222222001"
 TEACHER_1_ID = "22222222-2222-2222-2222-222222222101"
 TEACHER_2_ID = "22222222-2222-2222-2222-222222222102"
@@ -48,6 +49,8 @@ SAL_T1 = "77777777-7777-7777-7777-777777777101"
 SAL_T2 = "77777777-7777-7777-7777-777777777102"
 
 DEFAULT_DEMO_USER_BY_ROLE: dict[UserRole, str] = {
+    "administrator": ADMINISTRATOR_ID,
+    "school_admin": ADMIN_ID,
     "admin": ADMIN_ID,
     "teacher": TEACHER_1_ID,
     "parent": PARENT_1_ID,
@@ -79,9 +82,20 @@ def _build_seed_store() -> dict[str, list[dict[str, Any]]]:
 
     profiles = [
         {
+            "id": ADMINISTRATOR_ID,
+            "school_id": SCHOOL_ID,
+            "role": "administrator",
+            "full_name": "Manish Ramlani",
+            "email": "manish@kendralabs.in",
+            "phone": "+91-98450-00001",
+            "employee_code": "KL-DEV-001",
+            "admission_number": None,
+            "is_active": True,
+        },
+        {
             "id": ADMIN_ID,
             "school_id": SCHOOL_ID,
-            "role": "admin",
+            "role": "school_admin",
             "full_name": "Rajeshwar Iyer",
             "email": "admin@vbps.edu.in",
             "phone": "+91-98450-11001",

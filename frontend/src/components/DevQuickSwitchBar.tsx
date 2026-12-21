@@ -1,4 +1,4 @@
-import { GraduationCap, ShieldCheck, Sparkles, UserCheck, Users } from "lucide-react";
+import { Building2, GraduationCap, ShieldAlert, Sparkles, UserCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/context/AuthContext";
@@ -12,9 +12,9 @@ const ROLE_META: Array<{
   route: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { role: "admin", label: "Admin", route: "/admin", icon: ShieldCheck },
+  { role: "administrator", label: "Administrator", route: "/administrator", icon: ShieldAlert },
+  { role: "school_admin", label: "School Admin", route: "/school-admin", icon: Building2 },
   { role: "teacher", label: "Teacher", route: "/teacher", icon: UserCheck },
-  { role: "parent", label: "Parent", route: "/parent", icon: Users },
   { role: "student", label: "Student", route: "/student", icon: GraduationCap },
 ];
 

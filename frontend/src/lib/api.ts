@@ -4,13 +4,33 @@ import type { UserRole } from "@/types/educore";
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || "/api/v1";
 
 export const DEV_ROLE_STORAGE_KEY = "educore_dev_role";
+export const TARGET_SCHOOL_STORAGE_KEY = "educore_target_school_id";
 export const IS_DEMO_SWITCH_ENABLED =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_SWITCH === "true";
+
+export function getTargetSchoolId(): string | null {
+  return localStorage.getItem(TARGET_SCHOOL_STORAGE_KEY);
+}
+
+export function setTargetSchoolId(schoolId: string | null): void {
+  if (schoolId) {
+    localStorage.setItem(TARGET_SCHOOL_STORAGE_KEY, schoolId);
+  } else {
+    localStorage.removeItem(TARGET_SCHOOL_STORAGE_KEY);
+  }
+}
 
 export function getStoredDevRole(): UserRole | null {
   if (!IS_DEMO_SWITCH_ENABLED) return null;
   const val = localStorage.getItem(DEV_ROLE_STORAGE_KEY);
-  if (val === "admin" || val === "teacher" || val === "parent" || val === "student") {
+  if (
+    val === "administrator" ||
+    val === "school_admin" ||
+    val === "admin" ||
+    val === "teacher" ||
+    val === "parent" ||
+    val === "student"
+  ) {
     return val;
   }
   return null;
@@ -50,6 +70,11 @@ async function buildAuthHeaders(
     if (devRole) {
       headers.set("X-Dev-Role", devRole);
     }
+  }
+
+  const targetSchoolId = getTargetSchoolId();
+  if (targetSchoolId) {
+    headers.set("X-Target-School-Id", targetSchoolId);
   }
 
   return headers;

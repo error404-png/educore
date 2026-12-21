@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-UserRole = Literal["admin", "teacher", "parent", "student"]
+UserRole = Literal["administrator", "school_admin", "admin", "teacher", "parent", "student"]
 
 
 class UserContext(BaseModel):
@@ -428,6 +428,106 @@ class SystemReadinessResponse(BaseModel):
     cors_origins_count: int
     rls_migrations_ready: int
     checklist: list[dict[str, str | bool]]
+
+
+# ---------------------------------------------------------------------------
+# Phase 6 Role Hierarchy: Platform Administrator & School Admin Onboarding
+# ---------------------------------------------------------------------------
+class PlatformSchoolCreateRequest(BaseModel):
+    name: str = Field(..., min_length=3, max_length=150)
+    code: str = Field(..., min_length=3, max_length=30)
+    board: str = Field(default="CBSE", min_length=2, max_length=30)
+    city: str = Field(..., min_length=2, max_length=80)
+    state: str = Field(default="Karnataka", min_length=2, max_length=80)
+    academic_year: str = Field(default="2025-26", min_length=4, max_length=20)
+    phone: str | None = None
+    email: str | None = None
+    admin_full_name: str | None = None
+    admin_email: str | None = None
+    admin_phone: str | None = None
+    admin_password: str | None = None
+
+
+class SchoolAdminProvisionRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=160)
+    phone: str | None = None
+    employee_code: str | None = None
+    password: str = Field(default="EduCore@123", min_length=6, max_length=128)
+
+
+class TeacherOnboardRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=160)
+    phone: str | None = None
+    employee_code: str | None = None
+    password: str = Field(default="EduCore@123", min_length=6, max_length=128)
+    basic_pay_inr: float = Field(default=42000.0, ge=0)
+    hra_inr: float = Field(default=14000.0, ge=0)
+    da_inr: float = Field(default=4000.0, ge=0)
+    special_allowance_inr: float = Field(default=4000.0, ge=0)
+    class_id: str | None = None
+    subject_id: str | None = None
+    is_class_teacher: bool = False
+
+
+class StudentOnboardRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=160)
+    phone: str | None = None
+    admission_number: str | None = None
+    password: str = Field(default="EduCore@123", min_length=6, max_length=128)
+    class_id: str
+    roll_number: int = Field(..., ge=1, le=500)
+    initial_fee_inr: float = Field(default=0.0, ge=0)
+    initial_fee_head: str = Field(default="Quarterly Tuition Fee", max_length=120)
+
+
+class ProvisionedCredentialResponse(BaseModel):
+    user_id: str
+    school_id: str
+    school_name: str
+    school_code: str
+    role: UserRole
+    full_name: str
+    email: str
+    code_or_admission: str | None = None
+    temporary_password: str
+    auth_provisioned: bool
+    note: str
+
+
+class PlatformSchoolSummary(BaseModel):
+    id: str
+    name: str
+    code: str
+    board: str
+    city: str | None = None
+    state: str | None = None
+    academic_year: str
+    is_active: bool
+    school_admins_count: int
+    teachers_count: int
+    students_count: int
+    classes_count: int
+    fee_collected_inr: float
+    fee_pending_inr: float
+    school_admins: list[DirectoryUserRow]
+
+
+class PlatformOverviewResponse(BaseModel):
+    total_schools: int
+    total_school_admins: int
+    total_teachers: int
+    total_students: int
+    total_fee_collected_inr: float
+    schools: list[PlatformSchoolSummary]
+
+
+class PlatformUserRow(DirectoryUserRow):
+    school_id: str
+    school_name: str
+    school_code: str
 
 
 class MessageCreateRequest(BaseModel):

@@ -1,3 +1,6 @@
+from datetime import date, datetime, timezone
+from uuid import uuid4
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.core.config import get_settings
@@ -8,7 +11,12 @@ from app.db.queries import (
     get_school_info,
     group_rows_by,
 )
-from app.db.supabase_client import fetch_table_rows, insert_table_row, update_table_row
+from app.db.supabase_client import (
+    fetch_table_rows,
+    get_supabase_admin_client,
+    insert_table_row,
+    update_table_row,
+)
 from app.schemas.common import (
     AdminDashboardResponse,
     AuditLogItem,
@@ -16,12 +24,21 @@ from app.schemas.common import (
     DirectoryUserRow,
     LeaveRequestItem,
     NotificationItem,
+    PlatformOverviewResponse,
+    PlatformSchoolCreateRequest,
+    PlatformSchoolSummary,
+    PlatformUserRow,
+    ProvisionedCredentialResponse,
+    SchoolAdminProvisionRequest,
     SchoolInfo,
+    StudentOnboardRequest,
     SystemReadinessResponse,
+    TeacherOnboardRequest,
     TimetableGenerateRequest,
     TimetableSlotItem,
     TrustCampusItem,
     UserContext,
+    UserRole,
 )
 from app.services.audit_service import record_audit_event
 from app.services.timetable_service import DAY_NAMES, generate_conflict_free_timetable
@@ -113,7 +130,9 @@ async def get_school_directory(
 ) -> list[DirectoryUserRow]:
     """List all staff, parents, and students provisioned in the admin's school."""
     profiles = fetch_table_rows("profiles", filters={"school_id": current_user.school_id})
-    role_rank = {"admin": 0, "teacher": 1, "parent": 2, "student": 3}
+    if current_user.role != "administrator":
+        profiles = [p for p in profiles if p["role"] != "administrator"]
+    role_rank = {"administrator": 0, "school_admin": 1, "admin": 1, "teacher": 2, "parent": 3, "student": 4}
     return [
         DirectoryUserRow(
             id=str(p["id"]),
@@ -458,7 +477,7 @@ async def get_system_readiness(
         gemini_configured=gemini_ok,
         public_demo_switch_enabled=demo_open,
         cors_origins_count=len(settings.cors_origin_list),
-        rls_migrations_ready=7,
+        rls_migrations_ready=8,
         checklist=[
             {
                 "key": "supabase_db",
@@ -480,9 +499,523 @@ async def get_system_readiness(
             },
             {
                 "key": "rls_schema",
-                "label": "Multi-tenant RLS policies & immutable ledgers provisioned (001-007)",
+                "label": "Multi-tenant RLS policies & immutable ledgers provisioned (001-008)",
                 "passed": True,
-                "hint": "Apply SQL migrations 001 through 007 in Supabase SQL Editor.",
+                "hint": "Apply SQL migrations 001 through 008 in Supabase SQL Editor.",
             },
         ],
+    )
+
+
+def _provision_auth_and_profile(
+    *,
+    school_id: str,
+    role: UserRole,
+    full_name: str,
+    email: str,
+    phone: str | None,
+    password: str,
+    employee_code: str | None = None,
+    admission_number: str | None = None,
+) -> tuple[dict, bool]:
+    clean_email = email.strip().lower()
+    existing = fetch_table_rows("profiles", filters={"school_id": school_id, "email": clean_email})
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"User with email '{clean_email}' already exists in this school.",
+        )
+
+    user_id = str(uuid4())
+    auth_provisioned = False
+    client = get_supabase_admin_client()
+    if client is not None:
+        try:
+            res = client.auth.admin.create_user(
+                {
+                    "email": clean_email,
+                    "password": password,
+                    "email_confirm": True,
+                    "user_metadata": {"full_name": full_name.strip(), "role": role},
+                }
+            )
+            if res and res.user:
+                user_id = str(res.user.id)
+                auth_provisioned = True
+        except Exception:
+            pass
+
+    profile = insert_table_row(
+        "profiles",
+        {
+            "id": user_id,
+            "school_id": school_id,
+            "role": role,
+            "full_name": full_name.strip(),
+            "email": clean_email,
+            "phone": phone,
+            "employee_code": employee_code,
+            "admission_number": admission_number,
+            "is_active": True,
+        },
+    )
+    return profile, auth_provisioned
+
+
+# ---------------------------------------------------------------------------
+# Platform Administrator Endpoints (Kendra Labs Super-Admin: All Schools & Admins)
+# ---------------------------------------------------------------------------
+@router.get("/platform/overview", response_model=PlatformOverviewResponse)
+async def get_platform_overview(
+    current_user: UserContext = Depends(require_role("administrator")),
+) -> PlatformOverviewResponse:
+    """Platform-wide view of all provisioned schools, school admins, and aggregate metrics."""
+    schools = fetch_table_rows("schools")
+    all_profiles = fetch_table_rows("profiles")
+    all_classes = fetch_table_rows("classes")
+    all_fee_tx = fetch_table_rows("fee_transactions")
+
+    profiles_by_school = group_rows_by(all_profiles, "school_id")
+    classes_by_school = group_rows_by(all_classes, "school_id")
+    fees_by_school = group_rows_by(all_fee_tx, "school_id")
+
+    summaries: list[PlatformSchoolSummary] = []
+    tot_admins = 0
+    tot_teachers = 0
+    tot_students = 0
+    tot_collected = 0.0
+
+    for sc in schools:
+        sid = str(sc["id"])
+        sc_profiles = profiles_by_school.get(sid, [])
+        sc_admins = [p for p in sc_profiles if p["role"] in ("school_admin", "admin")]
+        sc_teachers = [p for p in sc_profiles if p["role"] == "teacher"]
+        sc_students = [p for p in sc_profiles if p["role"] == "student"]
+        fee_sum = compute_fee_summary(fees_by_school.get(sid, []))
+
+        tot_admins += len(sc_admins)
+        tot_teachers += len(sc_teachers)
+        tot_students += len(sc_students)
+        tot_collected += fee_sum.total_paid_inr
+
+        summaries.append(
+            PlatformSchoolSummary(
+                id=sid,
+                name=sc["name"],
+                code=sc["code"],
+                board=sc.get("board", "CBSE"),
+                city=sc.get("city"),
+                state=sc.get("state"),
+                academic_year=sc.get("academic_year", "2025-26"),
+                is_active=bool(sc.get("is_active", True)),
+                school_admins_count=len(sc_admins),
+                teachers_count=len(sc_teachers),
+                students_count=len(sc_students),
+                classes_count=len(classes_by_school.get(sid, [])),
+                fee_collected_inr=fee_sum.total_paid_inr,
+                fee_pending_inr=fee_sum.pending_balance_inr,
+                school_admins=[
+                    DirectoryUserRow(
+                        id=str(a["id"]),
+                        role=a["role"],
+                        full_name=a["full_name"],
+                        email=a["email"],
+                        phone=a.get("phone"),
+                        code_or_admission=a.get("employee_code"),
+                        is_active=bool(a.get("is_active", True)),
+                    )
+                    for a in sc_admins
+                ],
+            )
+        )
+
+    return PlatformOverviewResponse(
+        total_schools=len(schools),
+        total_school_admins=tot_admins,
+        total_teachers=tot_teachers,
+        total_students=tot_students,
+        total_fee_collected_inr=round(tot_collected, 2),
+        schools=summaries,
+    )
+
+
+@router.post("/platform/schools", status_code=status.HTTP_201_CREATED)
+async def create_platform_school(
+    payload: PlatformSchoolCreateRequest,
+    current_user: UserContext = Depends(require_role("administrator")),
+) -> dict:
+    """Onboard a brand-new school tenant and optionally provision its first School Admin."""
+    code = payload.code.strip().upper()
+    existing = fetch_table_rows("schools", filters={"code": code})
+    if existing:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"School code '{code}' already exists.")
+
+    school_id = str(uuid4())
+    created_school = insert_table_row(
+        "schools",
+        {
+            "id": school_id,
+            "name": payload.name.strip(),
+            "code": code,
+            "board": payload.board.strip(),
+            "city": payload.city.strip(),
+            "state": payload.state.strip(),
+            "academic_year": payload.academic_year.strip(),
+            "phone": payload.phone,
+            "email": payload.email,
+            "is_active": True,
+        },
+    )
+
+    # Provision a starter class so the trained School Admin can enroll students immediately
+    insert_table_row(
+        "classes",
+        {
+            "id": str(uuid4()),
+            "school_id": school_id,
+            "grade_level": 10,
+            "section": "A",
+            "name": "Grade 10 - A",
+            "academic_year": payload.academic_year.strip(),
+            "room_number": "Room 101",
+            "class_teacher_id": None,
+        },
+    )
+
+    issued_admin: ProvisionedCredentialResponse | None = None
+    if payload.admin_full_name and payload.admin_email:
+        pwd = payload.admin_password or "EduCore@123"
+        emp_code = f"{code.split('-')[0]}-ADM-001"
+        prof, auth_ok = _provision_auth_and_profile(
+            school_id=school_id,
+            role="school_admin",
+            full_name=payload.admin_full_name,
+            email=payload.admin_email,
+            phone=payload.admin_phone,
+            password=pwd,
+            employee_code=emp_code,
+        )
+        issued_admin = ProvisionedCredentialResponse(
+            user_id=str(prof["id"]),
+            school_id=school_id,
+            school_name=created_school["name"],
+            school_code=code,
+            role="school_admin",
+            full_name=prof["full_name"],
+            email=prof["email"],
+            code_or_admission=emp_code,
+            temporary_password=pwd,
+            auth_provisioned=auth_ok,
+            note=(
+                "Supabase Auth user + profile created."
+                if auth_ok
+                else "Profile provisioned in ERP store (connect Supabase service role to create live Auth login)."
+            ),
+        )
+
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="SCHOOL_ONBOARDED",
+        entity_type="platform",
+        entity_id=school_id,
+        details=f"Platform Administrator onboarded school '{created_school['name']}' ({code}).",
+    )
+    return {
+        "school": created_school,
+        "school_admin_credentials": issued_admin.model_dump() if issued_admin else None,
+    }
+
+
+@router.post("/platform/schools/{school_id}/school-admins", response_model=ProvisionedCredentialResponse, status_code=status.HTTP_201_CREATED)
+async def provision_school_admin(
+    school_id: str,
+    payload: SchoolAdminProvisionRequest,
+    current_user: UserContext = Depends(require_role("administrator")),
+) -> ProvisionedCredentialResponse:
+    """Create a School Admin user and issue login credentials for a specific school."""
+    schools = fetch_table_rows("schools", filters={"id": school_id})
+    if not schools:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="School not found.")
+    school = schools[0]
+    prefix = school["code"].split("-")[0]
+    emp_code = payload.employee_code or f"{prefix}-ADM-{uuid4().hex[:4].upper()}"
+
+    prof, auth_ok = _provision_auth_and_profile(
+        school_id=school_id,
+        role="school_admin",
+        full_name=payload.full_name,
+        email=payload.email,
+        phone=payload.phone,
+        password=payload.password,
+        employee_code=emp_code,
+    )
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="SCHOOL_ADMIN_PROVISIONED",
+        entity_type="platform",
+        entity_id=str(prof["id"]),
+        details=f"Provisioned School Admin '{prof['full_name']}' ({prof['email']}) for {school['name']}.",
+    )
+    return ProvisionedCredentialResponse(
+        user_id=str(prof["id"]),
+        school_id=school_id,
+        school_name=school["name"],
+        school_code=school["code"],
+        role="school_admin",
+        full_name=prof["full_name"],
+        email=prof["email"],
+        code_or_admission=emp_code,
+        temporary_password=payload.password,
+        auth_provisioned=auth_ok,
+        note=(
+            "Supabase Auth user + profile created."
+            if auth_ok
+            else "Profile provisioned in ERP store (share credentials once Supabase Auth is synced)."
+        ),
+    )
+
+
+@router.get("/platform/users", response_model=list[PlatformUserRow])
+async def list_all_platform_users(
+    school_id: str | None = Query(default=None),
+    role: str | None = Query(default=None),
+    current_user: UserContext = Depends(require_role("administrator")),
+) -> list[PlatformUserRow]:
+    """List users across all provisioned schools for the Platform Administrator."""
+    schools = {str(s["id"]): s for s in fetch_table_rows("schools")}
+    filters = {"school_id": school_id} if school_id else None
+    rows = fetch_table_rows("profiles", filters=filters)
+    if role and role != "all":
+        rows = [r for r in rows if r["role"] == role]
+
+    rank = {"administrator": 0, "school_admin": 1, "admin": 1, "teacher": 2, "parent": 3, "student": 4}
+    return [
+        PlatformUserRow(
+            id=str(p["id"]),
+            school_id=str(p["school_id"]),
+            school_name=schools.get(str(p["school_id"]), {}).get("name", "School"),
+            school_code=schools.get(str(p["school_id"]), {}).get("code", "N/A"),
+            role=p["role"],
+            full_name=p["full_name"],
+            email=p["email"],
+            phone=p.get("phone"),
+            code_or_admission=p.get("employee_code") or p.get("admission_number"),
+            is_active=bool(p.get("is_active", True)),
+        )
+        for p in sorted(rows, key=lambda x: (rank.get(x["role"], 9), x["full_name"]))
+    ]
+
+
+@router.patch("/platform/users/{user_id}/toggle-active", response_model=DirectoryUserRow)
+async def toggle_user_active_status(
+    user_id: str,
+    current_user: UserContext = Depends(require_role("administrator", "school_admin")),
+) -> DirectoryUserRow:
+    """Activate or deactivate a school user (Administrator can toggle any school; School Admin own school only)."""
+    filters: dict[str, str] = {"id": user_id}
+    if current_user.role != "administrator":
+        filters["school_id"] = current_user.school_id
+    matches = fetch_table_rows("profiles", filters=filters)
+    if not matches:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    target = matches[0]
+    if target["role"] == "administrator" and str(target["id"]) == current_user.user_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot deactivate your own administrator account.")
+
+    next_state = not bool(target.get("is_active", True))
+    updated = update_table_row("profiles", filters={"id": user_id}, updates={"is_active": next_state})
+    assert updated is not None
+    record_audit_event(
+        school_id=str(target["school_id"]),
+        actor=current_user,
+        action="USER_STATUS_CHANGED",
+        entity_type="platform",
+        entity_id=user_id,
+        details=f"{'Activated' if next_state else 'Deactivated'} {target['role']} '{target['full_name']}'.",
+    )
+    return DirectoryUserRow(
+        id=str(updated["id"]),
+        role=updated["role"],
+        full_name=updated["full_name"],
+        email=updated["email"],
+        phone=updated.get("phone"),
+        code_or_admission=updated.get("employee_code") or updated.get("admission_number"),
+        is_active=bool(updated.get("is_active", True)),
+    )
+
+
+# ---------------------------------------------------------------------------
+# School Admin Member Onboarding (Teachers & Students inside School Admin's school)
+# ---------------------------------------------------------------------------
+@router.post("/members/teacher", response_model=ProvisionedCredentialResponse, status_code=status.HTTP_201_CREATED)
+async def onboard_school_teacher(
+    payload: TeacherOnboardRequest,
+    current_user: UserContext = Depends(require_role("school_admin", "admin")),
+) -> ProvisionedCredentialResponse:
+    """Onboard a Teacher with credentials, salary structure, and optional class/subject assignment."""
+    school_id = current_user.school_id
+    school = get_school_info(school_id)
+    prefix = school.code.split("-")[0]
+    emp_code = payload.employee_code or f"{prefix}-TCH-{uuid4().hex[:4].upper()}"
+
+    prof, auth_ok = _provision_auth_and_profile(
+        school_id=school_id,
+        role="teacher",
+        full_name=payload.full_name,
+        email=payload.email,
+        phone=payload.phone,
+        password=payload.password,
+        employee_code=emp_code,
+    )
+    teacher_id = str(prof["id"])
+
+    insert_table_row(
+        "teacher_salary_structures",
+        {
+            "id": str(uuid4()),
+            "school_id": school_id,
+            "teacher_id": teacher_id,
+            "effective_from": date.today().isoformat(),
+            "basic_pay_inr": payload.basic_pay_inr,
+            "hra_inr": payload.hra_inr,
+            "da_inr": payload.da_inr,
+            "special_allowance_inr": payload.special_allowance_inr,
+            "pf_employee_pct": 12.0,
+            "professional_tax_inr": 200.0,
+            "tds_monthly_inr": 1500.0,
+            "casual_leave_quota": 12,
+            "is_active": True,
+        },
+    )
+
+    if payload.class_id and payload.subject_id:
+        insert_table_row(
+            "teacher_assignments",
+            {
+                "id": str(uuid4()),
+                "school_id": school_id,
+                "teacher_id": teacher_id,
+                "class_id": payload.class_id,
+                "subject_id": payload.subject_id,
+                "academic_year": school.academic_year,
+                "is_class_teacher": payload.is_class_teacher,
+            },
+        )
+
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="TEACHER_ONBOARDED",
+        entity_type="academics",
+        entity_id=teacher_id,
+        details=f"Onboarded teacher '{prof['full_name']}' ({emp_code}).",
+    )
+    return ProvisionedCredentialResponse(
+        user_id=teacher_id,
+        school_id=school_id,
+        school_name=school.name,
+        school_code=school.code,
+        role="teacher",
+        full_name=prof["full_name"],
+        email=prof["email"],
+        code_or_admission=emp_code,
+        temporary_password=payload.password,
+        auth_provisioned=auth_ok,
+        note="Teacher profile + salary structure created.",
+    )
+
+
+@router.post("/members/student", response_model=ProvisionedCredentialResponse, status_code=status.HTTP_201_CREATED)
+async def onboard_school_student(
+    payload: StudentOnboardRequest,
+    current_user: UserContext = Depends(require_role("school_admin", "admin")),
+) -> ProvisionedCredentialResponse:
+    """Onboard a Student with credentials, class enrollment, and optional initial fee charge."""
+    school_id = current_user.school_id
+    school = get_school_info(school_id)
+    cls_rows = fetch_table_rows("classes", filters={"school_id": school_id, "id": payload.class_id})
+    if not cls_rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Target class not found in this school.")
+
+    existing_rolls = fetch_table_rows(
+        "student_enrollments",
+        filters={"school_id": school_id, "class_id": payload.class_id, "roll_number": payload.roll_number},
+    )
+    if existing_rolls:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Roll number #{payload.roll_number} is already assigned in {cls_rows[0]['name']}.",
+        )
+
+    prefix = school.code.split("-")[0]
+    adm_no = payload.admission_number or f"{prefix}-{school.academic_year[:4]}-{uuid4().hex[:4].upper()}"
+
+    prof, auth_ok = _provision_auth_and_profile(
+        school_id=school_id,
+        role="student",
+        full_name=payload.full_name,
+        email=payload.email,
+        phone=payload.phone,
+        password=payload.password,
+        admission_number=adm_no,
+    )
+    student_id = str(prof["id"])
+
+    insert_table_row(
+        "student_enrollments",
+        {
+            "id": str(uuid4()),
+            "school_id": school_id,
+            "student_id": student_id,
+            "class_id": payload.class_id,
+            "academic_year": school.academic_year,
+            "roll_number": payload.roll_number,
+            "enrolled_at": date.today().isoformat(),
+            "status": "active",
+        },
+    )
+
+    if payload.initial_fee_inr > 0:
+        insert_table_row(
+            "fee_transactions",
+            {
+                "id": str(uuid4()),
+                "school_id": school_id,
+                "student_id": student_id,
+                "academic_year": school.academic_year,
+                "transaction_type": "charge",
+                "amount_inr": round(payload.initial_fee_inr, 2),
+                "payment_mode": None,
+                "receipt_number": None,
+                "reference_id": None,
+                "fee_head": payload.initial_fee_head.strip(),
+                "billing_period": f"AY {school.academic_year}",
+                "recorded_by": current_user.user_id,
+                "notes": f"Initial enrollment fee charge ({cls_rows[0]['name']})",
+                "transaction_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+
+    record_audit_event(
+        school_id=school_id,
+        actor=current_user,
+        action="STUDENT_ONBOARDED",
+        entity_type="academics",
+        entity_id=student_id,
+        details=f"Enrolled student '{prof['full_name']}' ({adm_no}) into {cls_rows[0]['name']} Roll #{payload.roll_number}.",
+    )
+    return ProvisionedCredentialResponse(
+        user_id=student_id,
+        school_id=school_id,
+        school_name=school.name,
+        school_code=school.code,
+        role="student",
+        full_name=prof["full_name"],
+        email=prof["email"],
+        code_or_admission=adm_no,
+        temporary_password=payload.password,
+        auth_provisioned=auth_ok,
+        note=f"Enrolled in {cls_rows[0]['name']} (Roll #{payload.roll_number}).",
     )

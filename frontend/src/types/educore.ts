@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "teacher" | "parent" | "student";
+export type UserRole = "administrator" | "school_admin" | "admin" | "teacher" | "parent" | "student";
 
 export interface UserContext {
   user_id: string;
@@ -483,6 +483,53 @@ export interface SystemReadinessResponse {
     passed: boolean;
     hint: string;
   }>;
+}
+
+export interface ProvisionedCredentialResponse {
+  user_id: string;
+  school_id: string;
+  school_name: string;
+  school_code: string;
+  role: UserRole;
+  full_name: string;
+  email: string;
+  code_or_admission?: string | null;
+  temporary_password: string;
+  auth_provisioned: boolean;
+  note: string;
+}
+
+export interface PlatformSchoolSummary {
+  id: string;
+  name: string;
+  code: string;
+  board: string;
+  city?: string | null;
+  state?: string | null;
+  academic_year: string;
+  is_active: boolean;
+  school_admins_count: number;
+  teachers_count: number;
+  students_count: number;
+  classes_count: number;
+  fee_collected_inr: number;
+  fee_pending_inr: number;
+  school_admins: DirectoryUserRow[];
+}
+
+export interface PlatformOverviewResponse {
+  total_schools: number;
+  total_school_admins: number;
+  total_teachers: number;
+  total_students: number;
+  total_fee_collected_inr: number;
+  schools: PlatformSchoolSummary[];
+}
+
+export interface PlatformUserRow extends DirectoryUserRow {
+  school_id: string;
+  school_name: string;
+  school_code: string;
 }
 
 export interface MessagingContact {

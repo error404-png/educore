@@ -84,11 +84,12 @@ async def get_current_user(
     authorization: str | None = Header(default=None),
     x_dev_role: str | None = Header(default=None),
     x_dev_user_id: str | None = Header(default=None),
+    x_target_school_id: str | None = Header(default=None),
 ) -> UserContext:
     """
     Resolve the authenticated user and authoritative school_id/role from profiles.
-    In development mode only (ENVIRONMENT=development & ALLOW_DEV_QUICK_SWITCH=true),
-    supports X-Dev-Role / X-Dev-User-Id for the Demo Quick-Switch bar.
+    Supports X-Target-School-Id override for platform 'administrator' users so
+    they can inspect and manage any provisioned school's ERP.
     """
     settings = get_settings()
 
@@ -101,7 +102,11 @@ async def get_current_user(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Authenticated user has no provisioned school profile.",
             )
-        return _profile_to_user_context(profiles[0], auth_mode="jwt")
+        ctx = _profile_to_user_context(profiles[0], auth_mode="jwt")
+        if ctx.role == "administrator" and x_target_school_id:
+            if fetch_table_rows("schools", filters={"id": x_target_school_id}):
+                ctx.school_id = x_target_school_id
+        return ctx
 
     if settings.dev_switch_enabled and (x_dev_role or x_dev_user_id):
         target_user_id = x_dev_user_id
@@ -120,7 +125,11 @@ async def get_current_user(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Demo profile not found.",
             )
-        return _profile_to_user_context(profiles[0], auth_mode="dev_switch")
+        ctx = _profile_to_user_context(profiles[0], auth_mode="dev_switch")
+        if ctx.role == "administrator" and x_target_school_id:
+            if fetch_table_rows("schools", filters={"id": x_target_school_id}):
+                ctx.school_id = x_target_school_id
+        return ctx
 
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -129,14 +138,21 @@ async def get_current_user(
 
 
 def require_role(*allowed_roles: UserRole) -> Callable[[UserContext], UserContext]:
-    """Dependency factory enforcing RBAC on FastAPI endpoints."""
+    """
+    Dependency factory enforcing RBAC on FastAPI endpoints.
+    - 'administrator' has full super-admin access across everything.
+    - 'school_admin' and legacy 'admin' satisfy school administration endpoints.
+    """
+    expanded_roles: set[str] = set(allowed_roles)
+    if "admin" in expanded_roles or "school_admin" in expanded_roles:
+        expanded_roles.update({"admin", "school_admin", "administrator"})
 
     async def _role_guard(current_user: UserContext = Depends(get_current_user)) -> UserContext:
-        if current_user.role not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Role '{current_user.role}' is not permitted to access this resource.",
-            )
-        return current_user
+        if current_user.role == "administrator" or current_user.role in expanded_roles:
+            return current_user
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Role '{current_user.role}' is not permitted to access this resource.",
+        )
 
     return _role_guard

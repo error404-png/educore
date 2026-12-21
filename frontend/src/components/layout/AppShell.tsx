@@ -46,12 +46,26 @@ interface NavItem {
 }
 
 const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
+  administrator: [
+    { label: "Schools & Admins", shortLabel: "Schools", tab: "overview", icon: Building2, badge: "Platform", bottomNav: true },
+    { label: "School ERP Console", shortLabel: "School ERP", tab: "school-erp", icon: LayoutDashboard, bottomNav: true },
+    { label: "All Platform Users", shortLabel: "Users", tab: "users", icon: ShieldCheck, bottomNav: true },
+    { label: "Global Audit & Cloud", shortLabel: "Audit", tab: "audit", icon: ShieldAlert, bottomNav: true },
+  ],
+  school_admin: [
+    { label: "School Overview", shortLabel: "Home", tab: "overview", icon: LayoutDashboard, bottomNav: true },
+    { label: "Fee Ledger", shortLabel: "Fees", tab: "fees", icon: IndianRupee, badge: "Ledger", bottomNav: true },
+    { label: "Monthly Payroll", shortLabel: "Payroll", tab: "payroll", icon: CreditCard, bottomNav: true },
+    { label: "Timetable (OR-Tools)", shortLabel: "Timetable", tab: "timetable", icon: CalendarDays, bottomNav: true },
+    { label: "Staff, Students & Classes", shortLabel: "Directory", tab: "directory", icon: Building2, bottomNav: true },
+    { label: "Trust, Audit & Cloud", shortLabel: "Trust", tab: "trust", icon: ShieldAlert },
+  ],
   admin: [
     { label: "School Overview", shortLabel: "Home", tab: "overview", icon: LayoutDashboard, bottomNav: true },
     { label: "Fee Ledger", shortLabel: "Fees", tab: "fees", icon: IndianRupee, badge: "Ledger", bottomNav: true },
     { label: "Monthly Payroll", shortLabel: "Payroll", tab: "payroll", icon: CreditCard, bottomNav: true },
     { label: "Timetable (OR-Tools)", shortLabel: "Timetable", tab: "timetable", icon: CalendarDays, bottomNav: true },
-    { label: "Classes & Directory", shortLabel: "Directory", tab: "directory", icon: Building2, bottomNav: true },
+    { label: "Staff, Students & Classes", shortLabel: "Directory", tab: "directory", icon: Building2, bottomNav: true },
     { label: "Trust, Audit & Cloud", shortLabel: "Trust", tab: "trust", icon: ShieldAlert },
   ],
   teacher: [
@@ -227,7 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="truncate text-sm font-medium text-foreground">{user.full_name}</p>
             <p className="flex items-center gap-1 text-xs capitalize text-muted-foreground">
               <ShieldCheck className="h-3 w-3 text-emerald-500" />
-              {user.role}
+              {user.role.replace("_", " ")}
             </p>
           </div>
         </div>
@@ -295,7 +309,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {school?.name ?? "EduCore Portal"}
                 </p>
                 <h1 className="truncate text-base font-semibold capitalize text-foreground md:text-lg">
-                  {user.role} Dashboard
+                  {user.role === "administrator"
+                    ? "Platform Administrator"
+                    : user.role === "school_admin"
+                      ? "School Admin Dashboard"
+                      : `${user.role} Dashboard`}
                 </h1>
               </div>
             </div>

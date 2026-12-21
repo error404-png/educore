@@ -7,8 +7,11 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  Copy,
   Download,
+  GraduationCap,
   IndianRupee,
+  KeyRound,
   Play,
   PlusCircle,
   Receipt,
@@ -46,6 +49,7 @@ import type {
   FeePaymentMode,
   FeeTxType,
   PayrollRecordItem,
+  ProvisionedCredentialResponse,
   StudentFeeBalanceRow,
   SystemReadinessResponse,
   TimetableGenerateResponse,
@@ -100,6 +104,22 @@ export function AdminDashboard() {
   const [newRoom, setNewRoom] = useState("Block A - 102");
   const [creatingClass, setCreatingClass] = useState(false);
 
+  // School Admin Onboarding: Teachers & Students
+  const [onboardMode, setOnboardMode] = useState<"student" | "teacher" | "class">("student");
+  const [stName, setStName] = useState("");
+  const [stEmail, setStEmail] = useState("");
+  const [stClassId, setStClassId] = useState("");
+  const [stRoll, setStRoll] = useState(110);
+  const [stFee, setStFee] = useState("15000");
+  const [stPwd, setStPwd] = useState("EduCore@123");
+  const [tName, setTName] = useState("");
+  const [tEmail, setTEmail] = useState("");
+  const [tBasicPay, setTBasicPay] = useState("42000");
+  const [tPwd, setTPwd] = useState("EduCore@123");
+  const [onboardingMember, setOnboardingMember] = useState(false);
+  const [issuedMemberCred, setIssuedMemberCred] = useState<ProvisionedCredentialResponse | null>(null);
+  const [copiedMemberCred, setCopiedMemberCred] = useState(false);
+
   // Timetable (OR-Tools) state
   const [timetableSlots, setTimetableSlots] = useState<TimetableSlotItem[]>([]);
   const [ttDays, setTtDays] = useState(5);
@@ -134,6 +154,9 @@ export function AdminDashboard() {
       setReadiness(ready);
       if (balances.length > 0) {
         setFeeStudentId((prev) => prev || balances[0].student_id);
+      }
+      if (dash.class_summaries.length > 0) {
+        setStClassId((prev) => prev || dash.class_summaries[0].id);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load admin dashboard");
@@ -235,6 +258,68 @@ export function AdminDashboard() {
     } finally {
       setCreatingClass(false);
     }
+  };
+
+  const handleOnboardStudent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stClassId) return;
+    setOnboardingMember(true);
+    try {
+      const cred = await apiRequest<ProvisionedCredentialResponse>("/schools/members/student", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: stName,
+          email: stEmail,
+          class_id: stClassId,
+          roll_number: Number(stRoll),
+          initial_fee_inr: Number(stFee || 0),
+          password: stPwd,
+        }),
+      });
+      setIssuedMemberCred(cred);
+      setStName("");
+      setStEmail("");
+      setStRoll((r) => r + 1);
+      setStatusBanner(`Enrolled student ${cred.full_name} (${cred.code_or_admission}).`);
+      await loadAll();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to enroll student");
+    } finally {
+      setOnboardingMember(false);
+    }
+  };
+
+  const handleOnboardTeacher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOnboardingMember(true);
+    try {
+      const cred = await apiRequest<ProvisionedCredentialResponse>("/schools/members/teacher", {
+        method: "POST",
+        body: JSON.stringify({
+          full_name: tName,
+          email: tEmail,
+          basic_pay_inr: Number(tBasicPay || 42000),
+          password: tPwd,
+        }),
+      });
+      setIssuedMemberCred(cred);
+      setTName("");
+      setTEmail("");
+      setStatusBanner(`Onboarded teacher ${cred.full_name} (${cred.code_or_admission}).`);
+      await loadAll();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : "Failed to onboard teacher");
+    } finally {
+      setOnboardingMember(false);
+    }
+  };
+
+  const handleCopyMemberCred = async () => {
+    if (!issuedMemberCred) return;
+    const text = `School: ${issuedMemberCred.school_name}\nRole: ${issuedMemberCred.role}\nName: ${issuedMemberCred.full_name}\nEmail: ${issuedMemberCred.email}\nPassword: ${issuedMemberCred.temporary_password}`;
+    await navigator.clipboard?.writeText(text).catch(() => undefined);
+    setCopiedMemberCred(true);
+    setTimeout(() => setCopiedMemberCred(false), 2000);
   };
 
   const handleSendFeeReminders = async () => {
@@ -1192,76 +1277,236 @@ export function AdminDashboard() {
       )}
 
       {activeTab === "directory" && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <PlusCircle className="h-4 w-4 text-primary" />
-                Onboard Class Section
-              </CardTitle>
-              <CardDescription>Add a new section for {data.school.academic_year}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={(e) => void handleCreateClass(e)} className="space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-foreground/90">Grade (1-12)</label>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={newGrade}
-                      onChange={(e) => setNewGrade(Number(e.target.value))}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-foreground/90">Section</label>
-                    <Input
-                      value={newSection}
-                      onChange={(e) => setNewSection(e.target.value)}
-                      maxLength={4}
-                      required
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-foreground/90">Room Number</label>
-                  <Input value={newRoom} onChange={(e) => setNewRoom(e.target.value)} />
-                </div>
-                <Button type="submit" className="w-full" disabled={creatingClass}>
-                  {creatingClass ? "Creating..." : "Create Class Section"}
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
-
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>School User Directory</CardTitle>
-                  <CardDescription>Provisioned admins, faculty, parents, and students</CardDescription>
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {["all", "admin", "teacher", "parent", "student"].map((r) => (
+        <div className="space-y-6">
+          {issuedMemberCred && (
+            <Card className="border-emerald-500/30 bg-emerald-500/5">
+              <CardHeader className="pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
+                    <KeyRound className="h-4 w-4" />
+                    Issued {issuedMemberCred.role} Credentials — {issuedMemberCred.full_name}
+                  </CardTitle>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => void handleCopyMemberCred()}>
+                      {copiedMemberCred ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedMemberCred ? "Copied" : "Copy Login"}
+                    </Button>
                     <button
-                      key={r}
                       type="button"
-                      onClick={() => setDirectoryRoleFilter(r)}
+                      className="text-xs text-muted-foreground underline"
+                      onClick={() => setIssuedMemberCred(null)}
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="grid gap-2 text-xs sm:grid-cols-3">
+                <div className="rounded-lg border bg-card p-2.5">
+                  <p className="text-[10px] text-muted-foreground">Email</p>
+                  <p className="font-mono font-semibold text-foreground">{issuedMemberCred.email}</p>
+                </div>
+                <div className="rounded-lg border bg-card p-2.5">
+                  <p className="text-[10px] text-muted-foreground">Password</p>
+                  <p className="font-mono font-semibold text-primary">{issuedMemberCred.temporary_password}</p>
+                </div>
+                <div className="rounded-lg border bg-card p-2.5">
+                  <p className="text-[10px] text-muted-foreground">ID / Admission #</p>
+                  <p className="font-mono font-semibold text-foreground">
+                    {issuedMemberCred.code_or_admission ?? "-"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          <div className="grid gap-6 lg:grid-cols-3">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <PlusCircle className="h-4 w-4 text-primary" />
+                  School Onboarding
+                </CardTitle>
+                <CardDescription>Add students, teachers, or sections for {data.school.name}</CardDescription>
+                <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg border bg-muted/50 p-1">
+                  {[
+                    { id: "student" as const, label: "Student" },
+                    { id: "teacher" as const, label: "Teacher" },
+                    { id: "class" as const, label: "Class" },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setOnboardMode(m.id)}
                       className={cn(
-                        "rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize",
-                        directoryRoleFilter === r
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "bg-card text-muted-foreground",
+                        "rounded-md py-1.5 text-xs font-semibold transition-colors",
+                        onboardMode === m.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
                       )}
                     >
-                      {r}
+                      {m.label}
                     </button>
                   ))}
                 </div>
-              </div>
-              <div className="relative mt-2">
+              </CardHeader>
+              <CardContent>
+                {onboardMode === "student" && (
+                  <form onSubmit={(e) => void handleOnboardStudent(e)} className="space-y-3">
+                    <Input
+                      value={stName}
+                      onChange={(e) => setStName(e.target.value)}
+                      placeholder="Student Full Name"
+                      required
+                    />
+                    <Input
+                      type="email"
+                      value={stEmail}
+                      onChange={(e) => setStEmail(e.target.value)}
+                      placeholder="student@school.edu.in"
+                      required
+                    />
+                    <div className="grid grid-cols-3 gap-2">
+                      <select
+                        value={stClassId}
+                        onChange={(e) => setStClassId(e.target.value)}
+                        className="col-span-2 h-10 rounded-md border border-input bg-background px-3 text-base text-foreground md:h-9 md:text-xs"
+                      >
+                        {data.class_summaries.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <Input
+                        type="number"
+                        min={1}
+                        value={stRoll}
+                        onChange={(e) => setStRoll(Number(e.target.value))}
+                        placeholder="Roll #"
+                        required
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={stFee}
+                        onChange={(e) => setStFee(e.target.value)}
+                        placeholder="Initial Fee ₹"
+                      />
+                      <Input
+                        value={stPwd}
+                        onChange={(e) => setStPwd(e.target.value)}
+                        placeholder="Password"
+                        required
+                      />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={onboardingMember || !stClassId}>
+                      <GraduationCap className="h-4 w-4" />
+                      {onboardingMember ? "Enrolling..." : "Add Student & Credentials"}
+                    </Button>
+                  </form>
+                )}
+
+                {onboardMode === "teacher" && (
+                  <form onSubmit={(e) => void handleOnboardTeacher(e)} className="space-y-3">
+                    <Input
+                      value={tName}
+                      onChange={(e) => setTName(e.target.value)}
+                      placeholder="Teacher Full Name"
+                      required
+                    />
+                    <Input
+                      type="email"
+                      value={tEmail}
+                      onChange={(e) => setTEmail(e.target.value)}
+                      placeholder="teacher@school.edu.in"
+                      required
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        value={tBasicPay}
+                        onChange={(e) => setTBasicPay(e.target.value)}
+                        placeholder="Basic Pay ₹"
+                        required
+                      />
+                      <Input
+                        value={tPwd}
+                        onChange={(e) => setTPwd(e.target.value)}
+                        placeholder="Password"
+                        required
+                      />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={onboardingMember}>
+                      <UserCheck className="h-4 w-4" />
+                      {onboardingMember ? "Onboarding..." : "Add Teacher & Credentials"}
+                    </Button>
+                  </form>
+                )}
+
+                {onboardMode === "class" && (
+                  <form onSubmit={(e) => void handleCreateClass(e)} className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-foreground/90">Grade (1-12)</label>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={newGrade}
+                          onChange={(e) => setNewGrade(Number(e.target.value))}
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-foreground/90">Section</label>
+                        <Input
+                          value={newSection}
+                          onChange={(e) => setNewSection(e.target.value)}
+                          maxLength={4}
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-foreground/90">Room Number</label>
+                      <Input value={newRoom} onChange={(e) => setNewRoom(e.target.value)} />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={creatingClass}>
+                      {creatingClass ? "Creating..." : "Create Class Section"}
+                    </Button>
+                  </form>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <CardTitle>School User Directory</CardTitle>
+                    <CardDescription>Provisioned school admins, faculty, and students</CardDescription>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {["all", "school_admin", "teacher", "student"].map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => setDirectoryRoleFilter(r)}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize",
+                          directoryRoleFilter === r
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "bg-card text-muted-foreground",
+                        )}
+                      >
+                        {r.replace("_", " ")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="relative mt-2">
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground md:top-2.5" />
                 <Input
                   value={directoryQuery}
@@ -1333,6 +1578,7 @@ export function AdminDashboard() {
               })()}
             </CardContent>
           </Card>
+        </div>
         </div>
       )}
 

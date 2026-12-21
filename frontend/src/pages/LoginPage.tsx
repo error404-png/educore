@@ -13,7 +13,9 @@ import { isSupabaseClientConfigured } from "@/lib/supabase";
 import type { UserRole } from "@/types/educore";
 
 const ROLE_ROUTE: Record<UserRole, string> = {
-  admin: "/admin",
+  administrator: "/administrator",
+  school_admin: "/school-admin",
+  admin: "/school-admin",
   teacher: "/teacher",
   parent: "/parent",
   student: "/student",
@@ -164,9 +166,9 @@ export function LoginPage() {
               {(demoAccounts.length > 0
                 ? demoAccounts
                 : [
-                    { user_id: "1", role: "admin" as UserRole, full_name: "Rajeshwar Iyer", email: "admin@vbps.edu.in", subtitle: "ERP Admin" },
+                    { user_id: "0", role: "administrator" as UserRole, full_name: "Manish Ramlani", email: "manish@kendralabs.in", subtitle: "Developer Admin" },
+                    { user_id: "1", role: "school_admin" as UserRole, full_name: "Rajeshwar Iyer", email: "admin@vbps.edu.in", subtitle: "School Admin" },
                     { user_id: "2", role: "teacher" as UserRole, full_name: "Ananya Deshmukh", email: "ananya.deshmukh@vbps.edu.in", subtitle: "Teacher" },
-                    { user_id: "3", role: "parent" as UserRole, full_name: "Meera Nair", email: "meera.nair@gmail.com", subtitle: "Parent" },
                     { user_id: "4", role: "student" as UserRole, full_name: "Aarav Nair", email: "aarav.nair@vbps.edu.in", subtitle: "Student" },
                   ]
               ).map((acc) => (
@@ -176,7 +178,9 @@ export function LoginPage() {
                   onClick={() => void handleDevEnter(acc.role)}
                   className="min-h-[60px] rounded-xl border bg-muted/40 p-3 text-left transition hover:border-primary/40 hover:bg-muted active:scale-95"
                 >
-                  <p className="text-xs font-semibold capitalize text-primary">{acc.role}</p>
+                  <p className="text-xs font-semibold capitalize text-primary">
+                    {acc.role.replace("_", " ")}
+                  </p>
                   <p className="truncate text-xs font-medium text-foreground">{acc.full_name}</p>
                   <p className="truncate text-[11px] text-muted-foreground">{acc.email}</p>
                 </button>

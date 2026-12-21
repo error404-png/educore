@@ -15,6 +15,16 @@ from app.services.rag_service import _local_hashed_embedding, cosine_similarity
 from app.services.timetable_service import DAY_NAMES, generate_conflict_free_timetable
 
 SUGGESTED_PROMPTS_BY_ROLE: dict[UserRole, list[str]] = {
+    "administrator": [
+        "How many schools, school admins, teachers, and students are provisioned?",
+        "Which school has the highest pending fee balance or pending leaves?",
+        "Summarize the latest platform audit trail and fee collection.",
+    ],
+    "school_admin": [
+        "Which students still have pending fee balances?",
+        "Summarize pending teacher leave requests and total payroll paid.",
+        "Show me the class roster and Monday timetable overview.",
+    ],
     "admin": [
         "Which students still have pending fee balances?",
         "Summarize pending teacher leave requests and total payroll paid.",
@@ -81,7 +91,31 @@ def _build_personal_corpus(user: UserContext) -> list[dict[str, str]]:
         notif_lines = "; ".join(f"[{n['category']}] {n['title']}: {n['message']}" for n in notifs)
         docs.append({"title": "My Notifications & Alerts", "category": "Alerts", "text": notif_lines})
 
-    if user.role == "admin":
+    if user.role == "administrator":
+        all_schools = fetch_table_rows("schools")
+        all_profiles = fetch_table_rows("profiles")
+        all_fee_tx = fetch_table_rows("fee_transactions")
+        school_lines = []
+        for sc in all_schools:
+            sid = str(sc["id"])
+            sc_profs = [p for p in all_profiles if str(p["school_id"]) == sid]
+            sc_fees = compute_fee_summary([t for t in all_fee_tx if str(t["school_id"]) == sid])
+            school_lines.append(
+                f"{sc['name']} ({sc['code']}, {sc.get('city', '')}): "
+                f"{sum(1 for p in sc_profs if p['role'] in ('school_admin', 'admin'))} school admin(s), "
+                f"{sum(1 for p in sc_profs if p['role'] == 'teacher')} teachers, "
+                f"{sum(1 for p in sc_profs if p['role'] == 'student')} students, "
+                f"Collected Rs.{sc_fees.total_paid_inr:,.0f}, Pending Rs.{sc_fees.pending_balance_inr:,.0f}"
+            )
+        docs.append(
+            {
+                "title": "Kendra Labs Platform-Wide Schools & Credentials Summary",
+                "category": "Platform",
+                "text": f"Total Schools: {len(all_schools)}. " + " | ".join(school_lines),
+            }
+        )
+
+    if user.role in ("admin", "school_admin", "administrator"):
         students = [p for p in profiles.values() if p["role"] == "student"]
         teachers = [p for p in profiles.values() if p["role"] == "teacher"]
         enrollments = {

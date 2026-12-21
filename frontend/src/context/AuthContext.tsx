@@ -1,6 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-import { IS_DEMO_SWITCH_ENABLED, apiRequest, getStoredDevRole, setStoredDevRole } from "@/lib/api";
+import {
+  IS_DEMO_SWITCH_ENABLED,
+  apiRequest,
+  getStoredDevRole,
+  setStoredDevRole,
+  setTargetSchoolId,
+} from "@/lib/api";
 import { supabase } from "@/lib/supabase";
 import type { AuthMeResponse, DemoAccountInfo, SchoolInfo, UserContext, UserRole } from "@/types/educore";
 
@@ -101,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     setStoredDevRole(null);
+    setTargetSchoolId(null);
     if (supabase) {
       await supabase.auth.signOut();
     }
@@ -112,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const switchDevRole = useCallback(
     async (role: UserRole) => {
       if (!IS_DEMO_SWITCH_ENABLED) return;
+      setTargetSchoolId(null);
       if (supabase) {
         const { data } = await supabase.auth.getSession();
         if (data.session) {

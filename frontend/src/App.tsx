@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { LandingPage } from "@/pages/LandingPage";
 import { LoginPage } from "@/pages/LoginPage";
+import { AdministratorDashboard } from "@/pages/administrator/AdministratorDashboard";
 import { AdminDashboard } from "@/pages/admin/AdminDashboard";
 import { ParentDashboard } from "@/pages/parent/ParentDashboard";
 import { StudentDashboard } from "@/pages/student/StudentDashboard";
@@ -13,17 +14,19 @@ import { TeacherDashboard } from "@/pages/teacher/TeacherDashboard";
 import type { UserRole } from "@/types/educore";
 
 const HOME_BY_ROLE: Record<UserRole, string> = {
-  admin: "/admin",
+  administrator: "/administrator",
+  school_admin: "/school-admin",
+  admin: "/school-admin",
   teacher: "/teacher",
   parent: "/parent",
   student: "/student",
 };
 
 function ProtectedRoleRoute({
-  allowedRole,
+  allowedRoles,
   children,
 }: {
-  allowedRole: UserRole;
+  allowedRoles: UserRole[];
   children: React.ReactNode;
 }) {
   const { user, loading } = useAuth();
@@ -38,7 +41,7 @@ function ProtectedRoleRoute({
   if (!user) {
     return <Navigate to="/login" replace />;
   }
-  if (user.role !== allowedRole) {
+  if (user.role !== "administrator" && !allowedRoles.includes(user.role)) {
     return <Navigate to={HOME_BY_ROLE[user.role]} replace />;
   }
 
@@ -54,9 +57,25 @@ export function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route
+            path="/administrator"
+            element={
+              <ProtectedRoleRoute allowedRoles={["administrator"]}>
+                <AdministratorDashboard />
+              </ProtectedRoleRoute>
+            }
+          />
+          <Route
+            path="/school-admin"
+            element={
+              <ProtectedRoleRoute allowedRoles={["school_admin", "admin"]}>
+                <AdminDashboard />
+              </ProtectedRoleRoute>
+            }
+          />
+          <Route
             path="/admin"
             element={
-              <ProtectedRoleRoute allowedRole="admin">
+              <ProtectedRoleRoute allowedRoles={["school_admin", "admin"]}>
                 <AdminDashboard />
               </ProtectedRoleRoute>
             }
@@ -64,7 +83,7 @@ export function App() {
           <Route
             path="/teacher"
             element={
-              <ProtectedRoleRoute allowedRole="teacher">
+              <ProtectedRoleRoute allowedRoles={["teacher"]}>
                 <TeacherDashboard />
               </ProtectedRoleRoute>
             }
@@ -72,7 +91,7 @@ export function App() {
           <Route
             path="/parent"
             element={
-              <ProtectedRoleRoute allowedRole="parent">
+              <ProtectedRoleRoute allowedRoles={["parent"]}>
                 <ParentDashboard />
               </ProtectedRoleRoute>
             }
@@ -80,7 +99,7 @@ export function App() {
           <Route
             path="/student"
             element={
-              <ProtectedRoleRoute allowedRole="student">
+              <ProtectedRoleRoute allowedRoles={["student"]}>
                 <StudentDashboard />
               </ProtectedRoleRoute>
             }

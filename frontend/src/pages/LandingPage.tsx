@@ -19,7 +19,6 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
-  Users,
   XCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -45,16 +44,16 @@ interface DemoShowcaseItem {
 const DEMO_SHOWCASES: DemoShowcaseItem[] = [
   {
     id: "admin",
-    tag: "01 • Administration & Trust",
+    tag: "01 • School Admin & ERP",
     title: "Command every campus metric from one glass console.",
     subtitle:
-      "Switch seamlessly between live fee collection charts, class strength, multi-campus trust comparisons, immutable audit logs, and Light/Dark mode.",
+      "School Admins onboard teachers & students with ready credentials, manage fee receipts, PF/TDS payroll, and toggle Light/Dark mode.",
     gif: `${BASE}demos/admin-analytics.gif`,
-    role: "admin",
+    role: "school_admin",
     highlights: [
-      "Interactive Fee Ledger & Section Strength graphs",
+      "Onboard Teachers & Students with instant credentials",
       "Append-only fee receipts, PF/TDS payroll & audit logs",
-      "Multi-campus trust analytics & cutover readiness checks",
+      "OR-Tools conflict-free weekly timetable scheduling",
     ],
   },
   {
@@ -72,17 +71,17 @@ const DEMO_SHOWCASES: DemoShowcaseItem[] = [
     ],
   },
   {
-    id: "parent",
-    tag: "03 • Parent Insights & AI Copilot",
-    title: "Proactive parent clarity, plus a role-aware AI Copilot in every corner.",
+    id: "platform",
+    tag: "03 • Platform Administrator & AI Copilot",
+    title: "Add new schools, provision School Admins, and inspect any campus live.",
     subtitle:
-      "Parents review subject deltas, attendance distribution, and fee receipts—or ask the Personal RAG Copilot anything about their linked child.",
+      "Platform Administrators onboard entire schools in seconds, issue School Admin credentials, or ask the Personal RAG Copilot across every tenant.",
     gif: `${BASE}demos/parent-copilot.gif`,
-    role: "parent",
+    role: "administrator",
     highlights: [
-      "Gemini AI Trajectory Analyzer & home-study plans",
-      "Real-time attendance, marks & fee due notifications",
-      "Floating Personal RAG Copilot scoped to authorized records",
+      "Create new school tenants & provision School Admin credentials",
+      "Jump seamlessly into any school's live ERP workspace",
+      "Floating Personal RAG Copilot scoped to platform telemetry",
     ],
   },
   {
@@ -111,12 +110,20 @@ const ROLE_CARDS: Array<{
   perks: string[];
 }> = [
   {
-    role: "admin",
-    title: "Principal & Admin",
-    headline: "Zero-conflict operations & immutable finance.",
-    desc: "Generate conflict-free weekly timetables with Google OR-Tools, process PF/TDS/LOP payroll, track fees, and audit every campus.",
+    role: "administrator",
+    title: "Administrator (Platform)",
+    headline: "Add schools, issue credentials, govern everything.",
+    desc: "Built for Kendra Labs & deployment owners: onboard new schools, create School Admin credentials, and inspect or operate any tenant ERP.",
     icon: ShieldCheck,
-    perks: ["OR-Tools CP-SAT Solver", "Immutable Fee & Payroll Ledgers", "Multi-Campus Trust & Audit"],
+    perks: ["Onboard Multi-Tenant Schools", "Provision School Admin Logins", "Cross-School Telemetry & Audit"],
+  },
+  {
+    role: "school_admin",
+    title: "School Admin",
+    headline: "Trained campus operator with full school control.",
+    desc: "Maintains their assigned school's ERP end-to-end: add teachers & students with credentials, collect fees, run PF/TDS payroll, and solve timetables.",
+    icon: Building2,
+    perks: ["Add Teachers & Students", "OR-Tools CP-SAT Timetable", "Immutable Fee & Payroll Ledgers"],
   },
   {
     role: "teacher",
@@ -125,14 +132,6 @@ const ROLE_CARDS: Array<{
     desc: "1-tap bulk attendance, CBSE auto-graded marks, camera OCR for classroom board notes, AI question paper blueprints, and AI grading assist.",
     icon: BookOpen,
     perks: ["Camera Board Photo OCR", "AI CBSE Paper Generator", "AI Homework Rubric Suggestions"],
-  },
-  {
-    role: "parent",
-    title: "Parents & Guardians",
-    headline: "Every milestone, fee receipt, and insight live.",
-    desc: "Monitor attendance alerts, download official PDF report cards & fee receipts, chat directly with teachers, and run AI trajectory plans.",
-    icon: Users,
-    perks: ["AI Performance Trajectory", "Official PDF Fee Receipts", "Direct Teacher Messaging"],
   },
   {
     role: "student",
@@ -156,7 +155,9 @@ const MARQUEE_ITEMS = [
 ];
 
 const ROUTE_BY_ROLE: Record<UserRole, string> = {
-  admin: "/admin",
+  administrator: "/administrator",
+  school_admin: "/school-admin",
+  admin: "/school-admin",
   teacher: "/teacher",
   parent: "/parent",
   student: "/student",
@@ -392,7 +393,7 @@ export function LandingPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void handleOpenRole("admin")}
+                  onClick={() => void handleOpenRole("administrator")}
                   className="inline-flex h-8 items-center gap-1.5 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-500 active:scale-95"
                 >
                   {IS_DEMO_SWITCH_ENABLED ? "Try Live Demo" : "Launch Portal"}
@@ -439,8 +440,8 @@ export function LandingPage() {
             style={{ animationDelay: "220ms" }}
             className="animate-apple-fade-up mx-auto mt-6 max-w-2xl text-base leading-relaxed text-zinc-400 sm:text-xl"
           >
-            One multi-tenant ERP &amp; scoped AI-Native LMS unifying Principals, Teachers, Parents, and Students—with
-            immutable ledgers, Google OR-Tools scheduling, and native iOS PWA speed.
+            One multi-tenant ERP &amp; scoped AI-Native LMS unifying Administrators, School Admins, Teachers, and
+            Students—with immutable ledgers, Google OR-Tools scheduling, and native iOS PWA speed.
           </p>
 
           <div
@@ -449,7 +450,7 @@ export function LandingPage() {
           >
             <button
               type="button"
-              onClick={() => void handleOpenRole("admin")}
+              onClick={() => void handleOpenRole("administrator")}
               className="group inline-flex h-12 items-center gap-2 rounded-full bg-white px-7 text-sm font-semibold text-zinc-950 shadow-[0_0_40px_rgba(255,255,255,0.2)] transition hover:bg-zinc-200 active:scale-95"
             >
               {IS_DEMO_SWITCH_ENABLED ? "Launch Interactive Demo" : "Sign In to Campus"}
@@ -490,7 +491,7 @@ export function LandingPage() {
                 label: "Role Workspaces",
                 value: <CountUp to={4} />,
                 suffix: " Portals",
-                detail: "Admin, Teacher, Parent, Student",
+                detail: "Administrator, School Admin, Teacher, Student",
                 accent: "text-indigo-300",
                 href: "#roles",
               },
@@ -954,18 +955,25 @@ export function LandingPage() {
                 Experience EduCore live right now.
               </h3>
               <p className="mx-auto mt-3 max-w-xl text-sm text-zinc-400">
-                Jump directly into the Admin, Teacher, Parent, or Student workspace—no setup required.
+                Jump directly into the Administrator, School Admin, Teacher, or Student workspace—no setup required.
               </p>
               <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                {(["admin", "teacher", "parent", "student"] as UserRole[]).map((role) => (
+                {(
+                  [
+                    { role: "administrator" as UserRole, label: "Administrator" },
+                    { role: "school_admin" as UserRole, label: "School Admin" },
+                    { role: "teacher" as UserRole, label: "Teacher" },
+                    { role: "student" as UserRole, label: "Student" },
+                  ]
+                ).map((item) => (
                   <button
-                    key={role}
+                    key={item.role}
                     type="button"
-                    onClick={() => void handleOpenRole(role)}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-5 text-xs font-semibold capitalize text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-zinc-950 active:scale-95"
+                    onClick={() => void handleOpenRole(item.role)}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-5 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-zinc-950 active:scale-95"
                   >
                     <Award className="h-3.5 w-3.5" />
-                    Enter as {role}
+                    Enter as {item.label}
                   </button>
                 ))}
               </div>
@@ -1007,7 +1015,7 @@ export function LandingPage() {
         </div>
         <button
           type="button"
-          onClick={() => void handleOpenRole("admin")}
+          onClick={() => void handleOpenRole("administrator")}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-zinc-950 active:scale-95"
         >
           {IS_DEMO_SWITCH_ENABLED ? "Try Live" : "Sign In"}

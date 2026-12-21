@@ -30,19 +30,19 @@ async def list_demo_accounts() -> list[DemoAccountInfo]:
 
     profiles = fetch_table_rows("profiles", filters={"school_id": SCHOOL_ID})
     subtitles = {
-        "admin": "School Principal / ERP Admin",
+        "administrator": "Platform Developer Super-Admin (Kendra Labs)",
+        "school_admin": "School Admin (Trained Campus Operator)",
         "teacher": "Mathematics & Class 10-A Teacher",
-        "parent": "Parent of Aarav (10-A) & Diya (9-B)",
         "student": "Grade 10-A Student (Roll #101)",
     }
 
-    role_order = {"admin": 0, "teacher": 1, "parent": 2, "student": 3}
-    # Pick primary representative per role + allow full list sorted cleanly
+    role_order = {"administrator": 0, "school_admin": 1, "teacher": 2, "student": 3}
+    allowed_demo_roles = {"administrator", "school_admin", "teacher", "student"}
     seen_roles: set[str] = set()
     accounts: list[DemoAccountInfo] = []
     for p in sorted(profiles, key=lambda x: (role_order.get(x["role"], 9), x["full_name"])):
         role = p["role"]
-        if role in seen_roles:
+        if role not in allowed_demo_roles or role in seen_roles:
             continue
         seen_roles.add(role)
         accounts.append(
