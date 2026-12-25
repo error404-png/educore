@@ -492,8 +492,11 @@ def chat_with_personal_rag(
     sys_prompt = (
         f"You are EduCore Personal AI Assistant for {user.full_name} (role: {user.role}). "
         "Answer questions accurately and concisely using ONLY the retrieved personal school records "
-        "and scoped study notes below. Format INR amounts clearly (e.g., Rs. 62,560). "
-        "If a piece of information is not in the retrieved context, say so clearly instead of guessing."
+        "and scoped study notes below. Format EVERY response in clean GitHub Flavored Markdown: "
+        "use `###` headings when organizing topics, bullet lists (`-`) for line items, **bold** for key "
+        "figures/INR amounts (e.g., **Rs. 62,560**), and Markdown tables when comparing multiple records "
+        "(marks, fees, timetable slots, or schools). "
+        "If a piece of information is not in the retrieved context, state it clearly in a blockquote instead of guessing."
     )
     prompt = (
         f"Retrieved Personal & Role-Scoped RAG Context:\n{context_block}\n\n"
@@ -508,7 +511,7 @@ def chat_with_personal_rag(
     else:
         mode = "local_personal_rag"
         top_only = [d for _, d in selected[:3]]
-        answer = "\n\n".join(f"**{d['title']}**: {d['text']}" for d in top_only)
+        answer = "\n\n".join(f"### {d['title']}\n\n{d['text']}" for d in top_only)
 
     return {
         "status": mode,

@@ -38,13 +38,14 @@ def answer_scoped_doubt(
 ) -> tuple[str, str]:
     """
     Generate a student doubt answer strictly grounded in retrieved class/subject chunks.
-    Returns (mode, answer_text).
+    Returns (mode, answer_text) formatted as clean GitHub Flavored Markdown.
     """
     if not retrieved_chunks:
         return (
             "local_rag_preview",
-            f"No uploaded teacher study notes were found yet for {subject_name} ({class_name}). "
-            "Ask your teacher to upload chapter notes so I can answer directly from your class syllabus.",
+            f"### No Syllabus Notes Found\n\n"
+            f"No uploaded teacher study notes were found yet for **{subject_name}** (`{class_name}`).\n\n"
+            "- Ask your teacher to upload chapter notes so I can answer directly from your class syllabus.",
         )
 
     context_block = "\n\n".join(
@@ -54,7 +55,9 @@ def answer_scoped_doubt(
     sys_prompt = (
         "You are EduCore AI Tutor for Indian school students. Answer the student's question "
         "STRICTLY using the provided teacher-uploaded study notes context. Do not invent facts "
-        "outside the syllabus scope. Explain clearly step-by-step and cite the source note title."
+        "outside the syllabus scope. Format your response in clean GitHub Flavored Markdown using "
+        "a concise ### heading, numbered steps or bullet points, **bold** key formulas/terms, "
+        "code blocks where helpful, and a final blockquote (> **Source:** ...) citing the note title."
     )
     user_prompt = (
         f"Class: {class_name}\nSubject: {subject_name}\n\n"
@@ -68,15 +71,22 @@ def answer_scoped_doubt(
 
     top = retrieved_chunks[0]
     secondary = retrieved_chunks[1] if len(retrieved_chunks) > 1 else None
+    chapter_suffix = f" — {top['chapter']}" if top.get("chapter") else ""
     answer_parts = [
-        f"Based on your {class_name} {subject_name} notes ({top['title']}"
-        + (f" — {top['chapter']}" if top.get("chapter") else "")
-        + "):",
+        f"### {subject_name} ({class_name}) — Syllabus Explanation",
+        "",
+        f"> **Source:** {top['title']}{chapter_suffix}",
         "",
         top["chunk_text"],
     ]
     if secondary and secondary["similarity"] > 0.05:
-        answer_parts.extend(["", f"Related point ({secondary['title']}): {secondary['chunk_text']}"])
+        answer_parts.extend(
+            [
+                "",
+                "#### Related Syllabus Point",
+                f"- **{secondary['title']}:** {secondary['chunk_text']}",
+            ]
+        )
     return ("local_rag_preview", "\n".join(answer_parts))
 
 
@@ -130,8 +140,9 @@ def analyze_student_trajectory(
     )
     sys_prompt = (
         "You are an academic counselor for Indian school parents. Return valid JSON with keys: "
-        "summary (2 concise sentences), strengths (array of strings), focus_areas (array of strings), "
-        "action_plan_for_parents (array of 3 practical weekly home-support recommendations)."
+        "summary (2 concise Markdown sentences highlighting key percentages in **bold**), "
+        "strengths (array of Markdown-formatted strings), focus_areas (array of Markdown-formatted strings), "
+        "action_plan_for_parents (array of 3 practical weekly home-support Markdown items starting with **bold lead-ins**)."
     )
     user_prompt = (
         f"Student: {student_name} ({class_name})\n"
@@ -161,18 +172,18 @@ def analyze_student_trajectory(
         focus_areas.append(f"{lowest['subject']} ({lowest['latest_pct']:.0f}% — aim for 90%+ consistency)")
 
     summary = (
-        f"{student_name} is maintaining a {avg_pct}% latest assessment average in {class_name} "
-        f"with {attendance.percentage}% attendance. "
+        f"**{student_name}** is maintaining a **{avg_pct}%** latest assessment average in `{class_name}` "
+        f"with **{attendance.percentage}%** attendance. "
         + (
-            f"Positive upward momentum was observed across {positive_deltas} subject(s) between consecutive exams."
+            f"Positive upward momentum was observed across **{positive_deltas} subject(s)** between consecutive exams."
             if positive_deltas > 0
             else "Consistent weekly revision will help convert strong fundamentals into higher board-exam scores."
         )
     )
     action_plan = [
-        f"Maintain attendance above 90% (currently {attendance.percentage}%) so classroom problem-solving isn't missed.",
-        f"Dedicate two 45-minute weekly revision blocks to {focus_areas[0].split(' (')[0] if focus_areas else 'core numericals'}.",
-        "Review teacher remarks and attempt timed NCERT / PYQ practice papers before the next term exam.",
+        f"**Attendance Target:** Maintain attendance above **90%** (currently **{attendance.percentage}%**) so classroom problem-solving isn't missed.",
+        f"**Weekly Revision:** Dedicate two 45-minute blocks to **{focus_areas[0].split(' (')[0] if focus_areas else 'core numericals'}**.",
+        "**Board Exam Practice:** Review teacher remarks and attempt timed NCERT / PYQ practice papers before the next term exam.",
     ]
     return {
         "mode": "local_trajectory_preview",
@@ -204,8 +215,10 @@ def generate_question_paper(
     notes_context = "\n".join(f"- [{c['title']}] {c['chunk_text']}" for c in context_chunks) or "Standard CBSE NCERT syllabus."
     sys_prompt = (
         f"You are an expert {board} exam setter for {school_name}. Create a structured question paper as valid JSON "
-        "with keys: instructions (array of strings), sections (array of {title, description, questions: array of "
-        "{q_no, question, marks, bloom_level, answer_key}}). Ensure question marks sum EXACTLY to total_marks."
+        "with keys: instructions (array of Markdown strings), sections (array of {title, description, questions: array of "
+        "{q_no, question, marks, bloom_level, answer_key}}). Format `question` and `answer_key` cleanly in GitHub Flavored Markdown "
+        "(use **bold** keywords, code blocks for programming/SQL if applicable, and bullet points for multi-step marking keys). "
+        "Ensure question marks sum EXACTLY to total_marks."
     )
     user_prompt = (
         f"Class: {class_name}\nSubject: {subject_name}\nExam Title: {exam_title}\n"
@@ -254,10 +267,10 @@ def generate_question_paper(
         sec_a_qs.append(
             {
                 "q_no": q_num,
-                "question": f"[MCQ] Based on {topic_label}: Identify the correct statement regarding — \"{snippet}...\"",
+                "question": f"**[MCQ]** Based on **{topic_label}**: Identify the correct statement regarding:\n> \"{snippet}...\"",
                 "marks": 1,
                 "bloom_level": "Remember / Understand",
-                "answer_key": "Verify core definition & standard sign/formula rule from class notes." if include_answer_key else None,
+                "answer_key": "Verify core **definition & standard sign/formula rule** from class notes." if include_answer_key else None,
             }
         )
         q_num += 1
@@ -275,10 +288,10 @@ def generate_question_paper(
         sec_b_qs.append(
             {
                 "q_no": q_num,
-                "question": f"Explain and solve a {difficulty}-level problem from {topic_label} showing step-by-step working (Sub-topic {i+1}).",
+                "question": f"Explain and solve a **{difficulty}-level** problem from **{topic_label}** showing step-by-step working (`Sub-topic {i+1}`).",
                 "marks": m,
                 "bloom_level": "Apply",
-                "answer_key": f"1 mark for formula/concept statement, {max(1, m-1)} mark(s) for step-wise calculation." if include_answer_key else None,
+                "answer_key": f"**1M** for formula/concept statement; **{max(1, m-1)}M** for step-wise calculation." if include_answer_key else None,
             }
         )
         q_num += 1
@@ -295,10 +308,10 @@ def generate_question_paper(
         sec_c_qs.append(
             {
                 "q_no": q_num,
-                "question": f"[Case Study / Long Answer] Derive and apply the key principles of {topic_label} to a multi-step {board} application scenario ({i+1}).",
+                "question": f"**[Case Study / Long Answer]** Derive and apply the key principles of **{topic_label}** to a multi-step {board} application scenario (`Case {i+1}`).",
                 "marks": long_marks_each,
                 "bloom_level": "Analyze / Evaluate",
-                "answer_key": "2 marks for derivation/diagram, 2 marks for substitution/steps, 1 mark for final units/conclusion." if include_answer_key else None,
+                "answer_key": "**2M** derivation/diagram · **2M** substitution/steps · **1M** final units & conclusion." if include_answer_key else None,
             }
         )
         q_num += 1
@@ -351,8 +364,9 @@ def generate_scoped_quiz(
         sys_prompt = (
             "You are an Indian school CBSE quiz generator. Return ONLY valid JSON with key 'questions' "
             f"containing an array of exactly {num_questions} MCQs strictly grounded in the syllabus notes. "
-            "Each item must have: id (string 'q1'..), topic (short string), question (string), "
-            "options (array of 4 concise strings), correct_index (integer 0-3), explanation (1-2 sentences)."
+            "Each item must have: id (string 'q1'..), topic (short string), question (clean Markdown string), "
+            "options (array of 4 concise Markdown strings), correct_index (integer 0-3), "
+            "explanation (1-2 Markdown sentences using **bold** for key formulas/concepts)."
         )
         user_prompt = (
             f"Class: {class_name}\nSubject: {subject_name}\nFocus Topic: {topic_label}\n\n"
@@ -542,8 +556,10 @@ def extract_text_from_image_ocr(
 
             client = genai.Client(api_key=settings.GEMINI_API_KEY)
             prompt = (
-                "Transcribe all educational text, definitions, formulas, and numbered steps visible in this "
-                "classroom board or notebook image into clean, structured plain text ready for student RAG indexing."
+                "Transcribe all educational text, definitions, formulas, tables, and numbered steps visible in this "
+                "classroom board or notebook image into clean, structured GitHub Flavored Markdown "
+                "(using `##`/`###` headings, bullet points, `**bold**` key terms/formulas, and fenced code blocks if applicable) "
+                "ready for student RAG indexing."
             )
             resp = client.models.generate_content(
                 model=settings.GEMINI_MODEL,
@@ -560,8 +576,9 @@ def extract_text_from_image_ocr(
 
     return (
         "ocr_preview_fallback",
-        f"[Photo captured: {filename}] Gemini Vision OCR requires GEMINI_API_KEY in live environment. "
-        "Edit or paste key formulas & definitions from this image here before indexing for students.",
+        f"### Board Capture: {filename}\n\n"
+        "> **Gemini Vision OCR Preview:** Add `GEMINI_API_KEY` in the live environment for automatic image transcription.\n\n"
+        "- Edit or paste **key formulas, definitions & solved examples** in Markdown below before indexing for students.",
     )
 
 
@@ -573,11 +590,12 @@ def suggest_assignment_grade(
     submission_text: str,
 ) -> dict[str, Any]:
     """
-    Suggest marks and constructive feedback for a student's homework submission.
+    Suggest marks and constructive Markdown feedback for a student's homework submission.
     """
     sys_prompt = (
         "You are an Indian CBSE subject teacher assistant. Return ONLY JSON with keys: "
-        "'suggested_marks' (number between 0 and max_marks) and 'suggested_feedback' (2 concise sentences)."
+        "'suggested_marks' (number between 0 and max_marks) and 'suggested_feedback' "
+        "(concise Markdown feedback with **bold** highlights and 1 actionable tip)."
     )
     user_prompt = (
         f"Assignment: {assignment_title}\nMax Marks: {max_marks}\nInstructions: {instructions}\n\n"
@@ -598,9 +616,10 @@ def suggest_assignment_grade(
     ratio = 0.9 if words >= 20 else 0.78 if words >= 10 else 0.65
     suggested = round(max_marks * ratio, 1)
     feedback = (
-        f"Good effort on '{assignment_title}'. Core steps address the prompt clearly; "
-        "ensure final numerical units or edge-case checks are written explicitly for full marks."
+        f"**Strength:** Good effort on *{assignment_title}*—core steps address the prompt clearly. "
+        "**Next Step:** Ensure final numerical units or edge-case checks are written explicitly for full marks."
         if words >= 10
-        else f"Submission received for '{assignment_title}'. Add detailed step-by-step working matching the instructions to earn higher marks."
+        else f"**Received:** Initial response submitted for *{assignment_title}*. "
+        "**Next Step:** Add step-by-step working matching the rubric instructions to earn higher marks."
     )
     return {"mode": "rubric_preview", "suggested_marks": suggested, "suggested_feedback": feedback}

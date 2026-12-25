@@ -31,6 +31,7 @@ import {
 } from "recharts";
 
 import { CHART_COLORS, CHART_GRID_COLOR, CHART_TICK_STYLE, CHART_TOOLTIP_STYLE } from "@/components/charts/chartTheme";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { TimetableGrid } from "@/components/TimetableGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -602,7 +603,9 @@ export function StudentDashboard() {
                       {note.is_indexed ? "RAG Indexed" : "Pending"}
                     </Badge>
                   </div>
-                  {note.description && <p className="mt-2 text-xs text-muted-foreground">{note.description}</p>}
+                  {note.description && (
+                    <MarkdownContent content={note.description} compact className="mt-2 text-muted-foreground" />
+                  )}
                 </div>
                 <div className="mt-3 flex justify-end">
                   <Button
@@ -813,9 +816,10 @@ export function StudentDashboard() {
                         const resItem = quizResult?.results.find((r) => r.question_id === q.id);
                         return (
                           <div key={q.id} className="space-y-2 rounded-xl border bg-muted/30 p-3.5 text-xs">
-                            <p className="font-semibold text-foreground">
-                              Q{qIdx + 1}. {q.question}
-                            </p>
+                            <div className="flex items-start gap-1.5 font-semibold text-foreground">
+                              <span className="shrink-0">Q{qIdx + 1}.</span>
+                              <MarkdownContent content={q.question} compact className="min-w-0 flex-1" />
+                            </div>
                             <div className="grid gap-2 sm:grid-cols-2">
                               {q.options.map((opt, optIdx) => {
                                 const isChosen = chosen === optIdx;
@@ -830,7 +834,7 @@ export function StudentDashboard() {
                                       setQuizSelections((prev) => ({ ...prev, [q.id]: optIdx }))
                                     }
                                     className={cn(
-                                      "flex min-h-[40px] items-center justify-between rounded-lg border px-3 py-2 text-left transition-all active:scale-[0.99]",
+                                      "flex min-h-[40px] items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-all active:scale-[0.99]",
                                       isCorrectOpt
                                         ? "border-emerald-500 bg-emerald-500/15 font-semibold text-emerald-700 dark:text-emerald-300"
                                         : isWrongChosen
@@ -840,7 +844,7 @@ export function StudentDashboard() {
                                             : "border-border bg-card text-foreground hover:bg-muted",
                                     )}
                                   >
-                                    <span>{opt}</span>
+                                    <MarkdownContent content={opt} compact inline />
                                     {isCorrectOpt && <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />}
                                     {isWrongChosen && <XCircle className="h-3.5 w-3.5 shrink-0" />}
                                   </button>
@@ -848,9 +852,10 @@ export function StudentDashboard() {
                               })}
                             </div>
                             {resItem && (
-                              <p className="rounded-md bg-card px-2.5 py-2 text-[11px] text-muted-foreground">
-                                <strong className="text-foreground">Explanation:</strong> {q.explanation}
-                              </p>
+                              <div className="rounded-md bg-card px-2.5 py-2 text-[11px] text-muted-foreground">
+                                <span className="font-semibold text-foreground">Explanation: </span>
+                                <MarkdownContent content={q.explanation} compact inline />
+                              </div>
                             )}
                           </div>
                         );
@@ -894,9 +899,7 @@ export function StudentDashboard() {
                       {turn.response.status === "gemini_rag" ? "Gemini 2.5 Flash" : "Scoped Local RAG"}
                     </Badge>
                   </div>
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
-                    {turn.response.answer}
-                  </p>
+                  <MarkdownContent content={turn.response.answer} className="text-foreground" />
                   {turn.response.citations.length > 0 && (
                     <div className="border-t pt-2.5">
                       <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -913,7 +916,9 @@ export function StudentDashboard() {
                                 sim {cit.similarity.toFixed(2)}
                               </span>
                             </div>
-                            <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{cit.excerpt}</p>
+                            <div className="mt-1 line-clamp-2">
+                              <MarkdownContent content={cit.excerpt} compact className="text-[11px] text-muted-foreground" />
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -957,10 +962,16 @@ export function StudentDashboard() {
                       <strong>Submitted:</strong> {a.my_submission_text}
                     </p>
                     {a.my_marks_awarded !== null && a.my_marks_awarded !== undefined && (
-                      <p className="rounded bg-emerald-500/10 px-2 py-1 text-emerald-700 dark:text-emerald-300">
-                        <strong>Graded: {a.my_marks_awarded}/{a.max_marks}</strong>
-                        {a.my_teacher_feedback ? ` — ${a.my_teacher_feedback}` : ""}
-                      </p>
+                      <div className="rounded bg-emerald-500/10 px-2 py-1.5 text-emerald-700 dark:text-emerald-300">
+                        <span className="font-semibold">
+                          Graded: {a.my_marks_awarded}/{a.max_marks}
+                        </span>
+                        {a.my_teacher_feedback ? (
+                          <span className="ml-1">
+                            — <MarkdownContent content={a.my_teacher_feedback} compact inline />
+                          </span>
+                        ) : null}
+                      </div>
                     )}
                   </div>
                 ) : (

@@ -27,6 +27,7 @@ import {
 } from "recharts";
 
 import { CHART_COLORS, CHART_GRID_COLOR, CHART_TICK_STYLE, CHART_TOOLTIP_STYLE } from "@/components/charts/chartTheme";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { TimetableGrid } from "@/components/TimetableGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1548,14 +1549,22 @@ export function TeacherDashboard() {
                   </label>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-foreground/90">Syllabus Content / Key Formulas</label>
+                  <label className="mb-1 block text-xs font-medium text-foreground/90">Syllabus Content / Key Formulas (Markdown)</label>
                   <textarea
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     rows={4}
-                    placeholder="Paste definitions, formulas, or solved examples to index for the Student AI Tutor..."
+                    placeholder="Paste definitions, formulas, or solved examples in Markdown to index for the Student AI Tutor..."
                     className="w-full rounded-md border border-input bg-background text-foreground p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   />
+                  {noteText.trim() && (
+                    <div className="mt-2 rounded-lg border bg-muted/40 p-2.5">
+                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Rendered Markdown Preview
+                      </p>
+                      <MarkdownContent content={noteText} compact className="max-h-40 overflow-y-auto" />
+                    </div>
+                  )}
                 </div>
                 <Button type="submit" className="w-full" disabled={uploadingNote}>
                   {uploadingNote ? "Indexing Chunks..." : "Upload & Index for Student RAG"}
@@ -1586,7 +1595,7 @@ export function TeacherDashboard() {
                       {n.is_indexed ? "RAG Indexed" : "Pending"}
                     </Badge>
                   </div>
-                  {n.description && <p className="mt-1.5 text-xs text-muted-foreground">{n.description}</p>}
+                  {n.description && <MarkdownContent content={n.description} compact className="mt-1.5 text-muted-foreground" />}
                 </div>
               ))}
             </CardContent>
@@ -1699,7 +1708,9 @@ export function TeacherDashboard() {
                     <p className="font-semibold text-foreground">General Instructions</p>
                     <ul className="mt-1 list-disc space-y-0.5 pl-4">
                       {generatedPaper.instructions.map((inst, i) => (
-                        <li key={i}>{inst}</li>
+                        <li key={i}>
+                          <MarkdownContent content={inst} compact inline />
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -1713,17 +1724,19 @@ export function TeacherDashboard() {
                       {sec.questions.map((q) => (
                         <div key={q.q_no} className="rounded-lg border bg-card p-3">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="text-foreground">
-                              <span className="font-semibold">Q{q.q_no}.</span> {q.question}
-                            </p>
+                            <div className="flex min-w-0 flex-1 items-start gap-1.5 text-foreground">
+                              <span className="shrink-0 font-semibold">Q{q.q_no}.</span>
+                              <MarkdownContent content={q.question} className="min-w-0 flex-1" />
+                            </div>
                             <Badge variant="outline" className="shrink-0">
                               {q.marks}M
                             </Badge>
                           </div>
                           {q.answer_key && (
-                            <p className="mt-2 rounded bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-                              <strong>Marking Key:</strong> {q.answer_key}
-                            </p>
+                            <div className="mt-2 rounded bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+                              <span className="font-semibold">Marking Key: </span>
+                              <MarkdownContent content={q.answer_key} compact inline />
+                            </div>
                           )}
                         </div>
                       ))}
@@ -1856,7 +1869,7 @@ export function TeacherDashboard() {
                                       />
                                       <Input
                                         className="col-span-2"
-                                        placeholder="Teacher feedback..."
+                                        placeholder="Teacher feedback (Markdown supported)..."
                                         value={draft.feedback}
                                         onChange={(e) =>
                                           setGradeDrafts((prev) => ({
@@ -1866,6 +1879,14 @@ export function TeacherDashboard() {
                                         }
                                       />
                                     </div>
+                                    {draft.feedback.trim() && (
+                                      <div className="rounded-md border bg-card px-2.5 py-1.5">
+                                        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                          Feedback Preview
+                                        </span>
+                                        <MarkdownContent content={draft.feedback} compact className="mt-0.5 text-foreground/90" />
+                                      </div>
+                                    )}
                                     <div className="flex flex-wrap justify-end gap-2">
                                       <Button
                                         type="button"

@@ -1,5 +1,7 @@
+import re
 from io import BytesIO
 from typing import Any
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -20,6 +22,22 @@ EMERALD_TXT = colors.HexColor("#065F46")
 
 def _fmt_rs(amount: float) -> str:
     return f"Rs. {amount:,.2f}"
+
+
+def _md_to_rl(text: str | None) -> str:
+    """Convert common Markdown inline/block syntax into safe ReportLab Paragraph markup."""
+    if not text:
+        return ""
+    cleaned_lines: list[str] = []
+    for raw_line in text.splitlines():
+        line = re.sub(r"^\s{0,3}#{1,6}\s+", "", raw_line)
+        line = re.sub(r"^\s*>\s?", "", line)
+        cleaned_lines.append(line)
+    escaped = escape("\n".join(cleaned_lines))
+    escaped = re.sub(r"`([^`]+)`", r"<font face='Courier'>\1</font>", escaped)
+    escaped = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", escaped)
+    escaped = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", escaped)
+    return escaped.replace("\n", "<br/>")
 
 
 def _build_document_shell(title: str, school: SchoolInfo, doc_ref: str) -> tuple[BytesIO, SimpleDocTemplate, list[Any], Any]:
@@ -331,14 +349,14 @@ def generate_question_paper_pdf(school: SchoolInfo, paper: dict[str, Any]) -> by
     if instructions:
         story.append(Paragraph("<b>General Instructions:</b>", styles["Normal"]))
         for idx, instr in enumerate(instructions, start=1):
-            story.append(Paragraph(f"{idx}. {instr}", styles["Normal"]))
+            story.append(Paragraph(f"{idx}. {_md_to_rl(str(instr))}", styles["Normal"]))
         story.append(Spacer(1, 8))
 
     for sec in paper.get("sections", []):
         story.append(
             Paragraph(
-                f"<b><font color='#1E40AF'>{sec['title']}</font></b> "
-                f"<font size=9 color='#64748B'>({sec.get('description', '')})</font>",
+                f"<b><font color='#1E40AF'>{_md_to_rl(sec['title'])}</font></b> "
+                f"<font size=9 color='#64748B'>({_md_to_rl(sec.get('description', ''))})</font>",
                 styles["Normal"],
             )
         )
@@ -346,14 +364,14 @@ def generate_question_paper_pdf(school: SchoolInfo, paper: dict[str, Any]) -> by
         for q in sec.get("questions", []):
             story.append(
                 Paragraph(
-                    f"<b>Q{q['q_no']}.</b> {q['question']} <b>[{q['marks']}M]</b>",
+                    f"<b>Q{q['q_no']}.</b> {_md_to_rl(q['question'])} <b>[{q['marks']}M]</b>",
                     styles["Normal"],
                 )
             )
             if q.get("answer_key"):
                 story.append(
                     Paragraph(
-                        f"<font size=8 color='#065F46'><i>Marking Key: {q['answer_key']}</i></font>",
+                        f"<font size=8 color='#065F46'><i>Marking Key: {_md_to_rl(q['answer_key'])}</i></font>",
                         styles["Normal"],
                     )
                 )

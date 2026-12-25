@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, ChevronDown, Lock, MessageSquare, RotateCcw, Send, Sparkles, X } from "lucide-react";
 
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -168,7 +169,11 @@ export function PersonalRagChatbot() {
                       : "rounded-bl-sm border bg-card text-card-foreground",
                   )}
                 >
-                  <p className="whitespace-pre-line">{msg.content}</p>
+                  {msg.role === "assistant" ? (
+                    <MarkdownContent content={msg.content} compact />
+                  ) : (
+                    <p className="whitespace-pre-line">{msg.content}</p>
+                  )}
 
                   {msg.role === "assistant" && msg.sources && msg.sources.length > 0 && (
                     <div className="mt-2 border-t pt-1.5">
@@ -199,7 +204,9 @@ export function PersonalRagChatbot() {
                                   sim {src.similarity.toFixed(2)}
                                 </span>
                               </div>
-                              <p className="mt-0.5 line-clamp-2">{src.excerpt}</p>
+                              <div className="mt-0.5 line-clamp-3">
+                                <MarkdownContent content={src.excerpt} compact className="text-[10px] text-muted-foreground" />
+                              </div>
                             </div>
                           ))}
                         </div>

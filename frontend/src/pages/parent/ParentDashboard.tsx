@@ -28,6 +28,7 @@ import {
 } from "recharts";
 
 import { CHART_COLORS, CHART_GRID_COLOR, CHART_TICK_STYLE, CHART_TOOLTIP_STYLE } from "@/components/charts/chartTheme";
+import { MarkdownContent } from "@/components/MarkdownContent";
 import { TimetableGrid } from "@/components/TimetableGrid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -635,7 +636,7 @@ export function ParentDashboard() {
                   </span>
                 </div>
 
-                <p className="leading-relaxed text-foreground/90">{activeAnalysis.summary}</p>
+                <MarkdownContent content={activeAnalysis.summary} compact className="text-foreground/90" />
 
                 <div className="flex flex-wrap gap-1.5">
                   {activeAnalysis.subject_deltas.map((sd) => (
@@ -657,16 +658,33 @@ export function ParentDashboard() {
                   <p className="font-semibold text-emerald-600 dark:text-emerald-400">Key Strengths</p>
                   <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                     {activeAnalysis.strengths.map((s, i) => (
-                      <li key={i}>{s}</li>
+                      <li key={i}>
+                        <MarkdownContent content={s} compact inline />
+                      </li>
                     ))}
                   </ul>
                 </div>
+
+                {activeAnalysis.focus_areas.length > 0 && (
+                  <div>
+                    <p className="font-semibold text-amber-600 dark:text-amber-400">Focus Areas</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                      {activeAnalysis.focus_areas.map((area, i) => (
+                        <li key={i}>
+                          <MarkdownContent content={area} compact inline />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 <div>
                   <p className="font-semibold text-primary">Action Plan for Parents</p>
                   <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
                     {activeAnalysis.action_plan_for_parents.map((tip, i) => (
-                      <li key={i}>{tip}</li>
+                      <li key={i}>
+                        <MarkdownContent content={tip} compact inline />
+                      </li>
                     ))}
                   </ul>
                 </div>
